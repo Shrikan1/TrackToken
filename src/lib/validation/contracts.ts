@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-// Proposed shared contracts. No secrets or database clients belong in this module.
-// Use model catalog lookup and semantic checks server-side after shape validation.
 export const TaskType = z.enum([
   'chat', 'classification_extraction', 'summarization',
   'code_generation', 'rag_qa', 'agentic_multi_step',
@@ -15,10 +13,9 @@ const ProviderId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,79}$/);
 const LineId = z.string().uuid();
 const Requests = z.number().int().min(0).max(1_000_000_000);
 const Tokens = z.number().int().min(0).max(10_000_000);
-const Share = z.number().finite().min(0).max(1); // 60% = 0.6
+const Share = z.number().finite().min(0).max(1);
 const Version = z.string().min(1).max(100);
 const Slug = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
-// Plain nonnegative decimal string, not a JS floating-point currency amount.
 export const USD = z.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]+)?$/).max(80);
 
 export const WorkloadLine = z.object({
@@ -44,7 +41,6 @@ export const Workloads = z.array(WorkloadLine).min(1).max(10).superRefine((lines
 });
 export const IntakeRequest = z.object({ description: z.string().trim().min(1).max(4000) }).strict();
 
-// Generate IDs in server code, not through the LLM. Unknown values remain null.
 const draftField = <T extends z.ZodTypeAny>(schema: T) => z.object({
   value: schema.nullable(),
   origin: z.enum(['explicit','inferred','unknown']),
@@ -66,7 +62,6 @@ export const IntakeDraftLine = z.object({
   repeatedPrefixShare: draftField(Share), batchEligibleShare: draftField(Share),
 }).strict();
 export const LLMOutput = z.object({ workloads: z.array(IntakeDraftLine).min(1).max(10) }).strict();
-// The provider-facing JSON schema mirrors the shape; semantic refinements run in Zod on the server.
 export const CreateReportRequest = z.object({
   catalogVersion: Version,
   workloads: Workloads,
@@ -128,32 +123,31 @@ export type IntakeDraft = z.infer<typeof LLMOutput>;
 export type ResultSnapshot = z.infer<typeof ResultSnapshot>;
 export type PublicReport = z.infer<typeof PublicReport>;
 export type CreateLeadRequest = z.infer<typeof CreateLeadRequest>;
+export type TaskType = z.infer<typeof TaskType>;
+export type QualityTier = z.infer<typeof QualityTier>;
+export type QualityRequirement = z.infer<typeof QualityRequirement>;
 
-// Catalog is code-reviewed and versioned, not editable by visitors.
 export const Source = z.object({ id: z.string().min(1), url: z.string().url(), checkedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict();
 const RatePair = z.object({ inputUsdPerMillion: USD, outputUsdPerMillion: USD }).strict();
 const PriceBand = z.object({
-  // Inclusive request input-token range. null maximum denotes an unbounded band.
   minInputTokens: Tokens, maxInputTokens: Tokens.nullable(), standard: RatePair,
   batch: RatePair.nullable(),
   cache: z.object({
     minPrefixTokens: Tokens, readUsdPerMillion: USD,
     writeUsdPerMillion: USD.nullable(), storageUsdPerMillionTokenHour: USD.nullable(),
-    // Explicit batch-specific rates; null means no supported combined scenario in MVP.
     batchReadUsdPerMillion: USD.nullable(), batchWriteUsdPerMillion: USD.nullable(),
   }).strict().nullable(),
   sourceIds: z.array(z.string().min(1)).min(1),
 }).strict();
 export const ModelCatalogEntry = z.object({
   id: ModelId, providerId: ProviderId, displayName: z.string().min(1).max(120),
-  providerTier: z.enum(['flagship','mid','small']), // Product tier != task quality.
+  providerTier: z.enum(['flagship','mid','small']),
   maxContextTokens: Tokens, maxOutputTokens: Tokens,
   priceBands: z.array(PriceBand).min(1),
   quality: z.array(z.object({ taskType: TaskType, tier: QualityTier,
     sourceIds: z.array(z.string().min(1)).min(1), note: z.string().max(1000),
   }).strict()),
   pricingNotes: z.array(z.string().max(1000)),
-  // Complex/unverified cases are baseline-only or excluded from recommendations.
   optimizationSupport: z.enum(['supported','baseline_only']),
 }).strict();
 export const PricingCatalog = z.object({ version: Version, sources: z.array(Source), models: z.array(ModelCatalogEntry).min(1) }).strict();

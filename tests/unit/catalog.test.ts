@@ -1,23 +1,14 @@
-/**
- * Catalog integrity tests.
- *
- * These tests verify that the RAW_CATALOG data file is internally consistent
- * and passes the PricingCatalog Zod schema. A failure here means a developer
- * made a data error; it should block CI before bad rates reach production.
- */
 
 import { describe, it, expect } from 'vitest';
 import { PricingCatalog } from '../../src/lib/validation/contracts';
 import { RAW_CATALOG, CATALOG_VERSION } from '../../src/lib/catalog/catalog';
 import { getCatalog, getModel, getModelsByProvider } from '../../src/lib/catalog/index';
 
-// ─── Schema compliance ────────────────────────────────────────────────────────
 
 describe('catalog schema', () => {
   it('passes PricingCatalog Zod validation', () => {
     const result = PricingCatalog.safeParse(RAW_CATALOG);
     if (!result.success) {
-      // Surface the first few issues for fast debugging.
       const issues = result.error.issues
         .slice(0, 5)
         .map(i => `${i.path.join('.')}: ${i.message}`)
@@ -33,7 +24,6 @@ describe('catalog schema', () => {
   });
 });
 
-// ─── Provider coverage ────────────────────────────────────────────────────────
 
 describe('provider coverage', () => {
   const REQUIRED_PROVIDERS = ['openai', 'anthropic', 'google', 'mistral', 'deepseek', 'together'];
@@ -53,7 +43,6 @@ describe('provider coverage', () => {
   });
 });
 
-// ─── Model identity ───────────────────────────────────────────────────────────
 
 describe('model identity', () => {
   it('has no duplicate model IDs', () => {
@@ -97,12 +86,9 @@ describe('model identity', () => {
   });
 });
 
-// ─── Price band sanity ────────────────────────────────────────────────────────
 
 describe('price band sanity', () => {
   it('standard rates are positive decimal strings', () => {
-    // Matches any positive decimal: "0.10", "1", "2.50", "0.005", etc.
-    // The value must be > 0, so "0" alone is not allowed.
     const positiveDecimal = /^(0\.[0-9]*[1-9][0-9]*|[1-9][0-9]*(\.[0-9]+)?)$/;
     for (const model of RAW_CATALOG.models) {
       for (const band of model.priceBands) {
@@ -130,7 +116,6 @@ describe('price band sanity', () => {
   });
 });
 
-// ─── Lookup functions ─────────────────────────────────────────────────────────
 
 describe('catalog lookup', () => {
   it('getCatalog returns the validated catalog', () => {
@@ -151,7 +136,6 @@ describe('catalog lookup', () => {
   });
 
   it('getModel returns null when the model exists but the provider does not match', () => {
-    // 'gpt-6.3-astra' belongs to 'openai', not 'anthropic'
     expect(getModel('anthropic', 'gpt-6.3-astra')).toBeNull();
   });
 

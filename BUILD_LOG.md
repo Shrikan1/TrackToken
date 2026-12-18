@@ -24,7 +24,25 @@ Complete this daily using actual work, hours, problems and learning. Do not comm
 **Stuck on:** Nothing blocking.  
 **Tomorrow:** Workload form state (Zustand), AI intake route stub, or caching/batch lever engine — confirm priority with plan.
 
----
+## Day 2 — 2026-12-18
 
-Repeat the required format for each of the six days, including days off (0 hours and reason).
+**Hours worked:** ~2.5
+**Shipped today:**
+- `src/lib/engine/eligibility.ts`: `filterEligibleCandidates` — applies 6 eligibility gates (optimization support, task quality evidence, tier satisfaction, context window, output limit, current-model exclusion) against the full catalog. Cross-provider substitution is intentional and correct.
+- `src/lib/engine/replacement.ts`: `computeReplacement` — prices every eligible candidate via the existing baseline engine, filters to strictly cheaper only, sorts cheapest-first with model-ID tie-breaking, returns top 3 options and both `eligibleCount` / `cheaperCount` to distinguish "no alternatives exist" from "alternatives exist but none save money".
+- `src/lib/engine/types.ts`: Added `QualityEntry`, `EligibleCandidate`, `CandidateOption`, `ReplacementResult`.
+- `src/lib/engine/index.ts`: Added `filterEligibleCandidates`, `computeReplacement` and all new type exports.
+- `src/lib/validation/contracts.ts`: Added `export type TaskType`, `QualityTier`, `QualityRequirement` (Zod schema values existed but inferred types were not exported).
+- 42 new tests (18 eligibility + 24 replacement); all 82 tests pass.
+- Type-check: 0 errors. Lint: 0 warnings. Build: clean.
+
+**Learned:**
+- `Decimal.isPositive()` in Decimal.js returns `true` for zero (treats zero as non-negative). Used `greaterThan(0)` explicitly for the strict-positive check in savings filtering. The zero-baseline test caught this bug before it could reach production.
+- Catalog data assumptions must be verified against actual rates before writing test assertions — `qwen3.5-9b` ($0.17/$0.25) is cheaper than `gpt-6-luna` ($0.10/$0.50) at certain token ratios because output rates dominate.
+- Stale `.next/types/validator.ts` from a previous build can cause spurious TypeScript errors; removing `.next/` before `tsc --noEmit` is the fix.
+
+**Stuck on:** Nothing blocking.
+**Tomorrow:** Caching and batch optimization levers, or the `POST /api/reports` route — confirm priority.
+
+---
 

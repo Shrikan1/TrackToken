@@ -1,28 +1,11 @@
-/**
- * Catalog module — public API for model lookup and workload validation.
- *
- * Responsibilities:
- *  - Validate the raw catalog against the Zod schema once at module load.
- *  - Provide pure, side-effect-free lookup functions.
- *  - Enforce semantic constraints that Zod cannot express (e.g. provider/model relationship).
- *
- * This module has no framework dependencies, no network calls and no database access.
- */
 
 import { PricingCatalog, ModelCatalogEntry, WorkloadLine } from '../validation/contracts';
 import { RAW_CATALOG } from './catalog';
 
-// ─── Catalog initialization ───────────────────────────────────────────────────
 
-/**
- * Parse and validate the catalog at module load.
- * A schema mismatch means a developer made a data error; throw immediately so
- * it surfaces at startup rather than silently producing wrong numbers at runtime.
- */
 function loadAndValidateCatalog(): PricingCatalog {
   const result = PricingCatalog.safeParse(RAW_CATALOG);
   if (!result.success) {
-    // Format the first few issues for a readable startup error.
     const issues = result.error.issues
       .slice(0, 5)
       .map(i => `  ${i.path.join('.')}: ${i.message}`)
@@ -34,19 +17,11 @@ function loadAndValidateCatalog(): PricingCatalog {
 
 const CATALOG: PricingCatalog = loadAndValidateCatalog();
 
-// ─── Lookup functions ─────────────────────────────────────────────────────────
 
-/** Returns the validated catalog. The same object is returned on every call. */
 export function getCatalog(): PricingCatalog {
   return CATALOG;
 }
 
-/**
- * Returns the catalog entry for a specific provider + model pair,
- * or null if the combination does not exist.
- *
- * Both IDs must match — a model belonging to a different provider is not found.
- */
 export function getModel(
   providerId: string,
   modelId: string,
@@ -58,29 +33,16 @@ export function getModel(
   );
 }
 
-/** Returns every model offered by a given provider. */
 export function getModelsByProvider(providerId: string): ModelCatalogEntry[] {
   return CATALOG.models.filter(m => m.providerId === providerId);
 }
 
-// ─── Semantic validation ──────────────────────────────────────────────────────
 
 export type WorkloadValidationError =
   | { code: 'UNKNOWN_MODEL';    message: string }
   | { code: 'NO_PRICE_BAND';    message: string }
   | { code: 'ZERO_TOKEN_USAGE'; message: string };
 
-/**
- * Validates a confirmed workload line against the catalog.
- *
- * Checks performed beyond Zod structural validation:
- *  1. The provider/model pair exists in the catalog.
- *  2. At least one price band covers the average input token count.
- *  3. A non-zero request count has a non-zero token count.
- *
- * Returns null when the line is valid, or a typed error describing the problem.
- * The caller decides how to surface the error; this function never throws.
- */
 export function validateWorkloadAgainstCatalog(
   line: WorkloadLine,
 ): WorkloadValidationError | null {
@@ -111,14 +73,7 @@ export function validateWorkloadAgainstCatalog(
   return null;
 }
 
-// ─── Internal helpers ─────────────────────────────────────────────────────────
 
-/**
- * Selects the price band that covers the given input token count.
- * Bands are tested in declaration order; the first matching band wins.
- * Returns null if no band covers the token count (should not happen for a
- * well-formed catalog, but guards against data errors).
- */
 export function selectPriceBand(
   model: ModelCatalogEntry,
   inputTokens: number,

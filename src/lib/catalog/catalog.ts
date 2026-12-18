@@ -1,19 +1,3 @@
-/**
- * TrackToken versioned pricing catalog — v1.0.0
- *
- * Data sourced from official provider pricing pages (checked 2026-12-18).
- * See PRICING_SOURCES.md for per-rate citations, MODEL_TIERS.md for quality evidence.
- *
- * Rules:
- *  - null means "unsupported or unverified" — never use 0 as a stand-in.
- *  - Rates are USD per million tokens (strings to avoid floating-point drift).
- *  - providerTier is the provider's own marketing tier, NOT quality for a task.
- *  - Quality tiers per task come from MODEL_TIERS.md evidence; "?" entries are omitted.
- *  - Price bands: minInputTokens/maxInputTokens are inclusive token-count thresholds
- *    for the band. maxInputTokens: null means unbounded.
- *
- * Do NOT edit rates without updating the version, adding a sourceId, and re-running tests.
- */
 
 import type { PricingCatalog } from '../validation/contracts';
 
@@ -23,13 +7,11 @@ export const RAW_CATALOG: PricingCatalog = {
   version: CATALOG_VERSION,
 
   sources: [
-    // OpenAI
     {
       id: 'openai-pricing-2026-12-18',
       url: 'https://developers.openai.com/api/docs/pricing',
       checkedOn: '2026-12-18',
     },
-    // Anthropic
     {
       id: 'anthropic-pricing-2026-12-18',
       url: 'https://platform.claude.com/docs/en/about-claude/pricing',
@@ -45,25 +27,21 @@ export const RAW_CATALOG: PricingCatalog = {
       url: 'https://platform.claude.com/docs/en/build-with-claude/prompt-caching',
       checkedOn: '2026-12-18',
     },
-    // Google
     {
       id: 'google-pricing-2026-12-18',
       url: 'https://aistudio.google.com/docs/pricing',
       checkedOn: '2026-12-18',
     },
-    // Mistral
     {
       id: 'mistral-pricing-2026-12-18',
       url: 'https://docs.mistral.ai/inference/pricing',
       checkedOn: '2026-12-18',
     },
-    // DeepSeek
     {
       id: 'deepseek-pricing-2026-12-18',
       url: 'https://api-docs.deepseek.com/quick_start/pricing/',
       checkedOn: '2026-12-18',
     },
-    // Together AI
     {
       id: 'together-pricing-2026-12-18',
       url: 'https://www.together.ai/pricing',
@@ -72,14 +50,6 @@ export const RAW_CATALOG: PricingCatalog = {
   ],
 
   models: [
-    // ─────────────────────────────────────────────────────────────
-    // OpenAI  (provider id: "openai")
-    // Short-context band: 0–127,999 input tokens
-    // Long-context band: 128,000+ input tokens
-    // Cache: 30-minute retention at listed write rates
-    // Batch: 50% discount applied per published rates
-    // Stacking: batch + cache read supported (batchReadUsdPerMillion)
-    // ─────────────────────────────────────────────────────────────
     {
       id: 'gpt-6.3-astra',
       providerId: 'openai',
@@ -89,7 +59,6 @@ export const RAW_CATALOG: PricingCatalog = {
       maxOutputTokens: 100000,
       priceBands: [
         {
-          // Short context: 0 – 127,999 input tokens
           minInputTokens: 0,
           maxInputTokens: 127999,
           standard: { inputUsdPerMillion: '8', outputUsdPerMillion: '40' },
@@ -105,7 +74,6 @@ export const RAW_CATALOG: PricingCatalog = {
           sourceIds: ['openai-pricing-2026-12-18'],
         },
         {
-          // Long context: 128,000+ input tokens
           minInputTokens: 128000,
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '16', outputUsdPerMillion: '60' },
@@ -241,13 +209,6 @@ export const RAW_CATALOG: PricingCatalog = {
       optimizationSupport: 'supported',
     },
 
-    // ─────────────────────────────────────────────────────────────
-    // Anthropic  (provider id: "anthropic")
-    // Cache write TTL 5 minutes at listed rates; 1-hour TTL costs 2×.
-    // Batch = 50% of standard (documented multiplier, not per-token table).
-    // Cache and batch stack per documentation.
-    // Haiku 5.5 has a separate price band above 100,000 input tokens.
-    // ─────────────────────────────────────────────────────────────
     {
       id: 'claude-fable-5.2',
       providerId: 'anthropic',
@@ -336,7 +297,6 @@ export const RAW_CATALOG: PricingCatalog = {
       maxOutputTokens: 8192,
       priceBands: [
         {
-          // Standard band: 0 – 99,999 input tokens
           minInputTokens: 0,
           maxInputTokens: 99999,
           standard: { inputUsdPerMillion: '0.10', outputUsdPerMillion: '0.50' },
@@ -352,7 +312,6 @@ export const RAW_CATALOG: PricingCatalog = {
           sourceIds: ['anthropic-pricing-2026-12-18', 'anthropic-cache-2026-12-18'],
         },
         {
-          // Long-prompt band: 100,000+ input tokens
           minInputTokens: 100000,
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '0.50', outputUsdPerMillion: '2.50' },
@@ -362,7 +321,7 @@ export const RAW_CATALOG: PricingCatalog = {
             readUsdPerMillion: '0.05',
             writeUsdPerMillion: '0.625',
             storageUsdPerMillionTokenHour: null,
-            batchReadUsdPerMillion: null,  // Not documented for combined scenario
+            batchReadUsdPerMillion: null,
             batchWriteUsdPerMillion: null,
           },
           sourceIds: ['anthropic-pricing-2026-12-18', 'anthropic-cache-2026-12-18'],
@@ -380,14 +339,6 @@ export const RAW_CATALOG: PricingCatalog = {
       optimizationSupport: 'supported',
     },
 
-    // ─────────────────────────────────────────────────────────────
-    // Google  (provider id: "google")
-    // Neon/Hydrogen: implicit caching only (no write surcharge).
-    // Flash-Lite: explicit storage $1/M token-hour; disabled in baseline.
-    // Batch: 50% of standard per published rates.
-    // Cache write: null = implicit caching (no write surcharge model).
-    // Pricing change note: Gemini 4 rates change 2027-01-12; use current rates only.
-    // ─────────────────────────────────────────────────────────────
     {
       id: 'gemini-4-neon',
       providerId: 'google',
@@ -404,7 +355,7 @@ export const RAW_CATALOG: PricingCatalog = {
           cache: {
             minPrefixTokens: 32768,
             readUsdPerMillion: '0.15',
-            writeUsdPerMillion: null,          // Implicit caching — no write surcharge
+            writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.075',
             batchWriteUsdPerMillion: null,
@@ -444,7 +395,7 @@ export const RAW_CATALOG: PricingCatalog = {
           cache: {
             minPrefixTokens: 32768,
             readUsdPerMillion: '0.075',
-            writeUsdPerMillion: null,          // Implicit caching
+            writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.0375',
             batchWriteUsdPerMillion: null,
@@ -479,8 +430,6 @@ export const RAW_CATALOG: PricingCatalog = {
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '0.30', outputUsdPerMillion: '2.50' },
           batch: { inputUsdPerMillion: '0.15', outputUsdPerMillion: '1.25' },
-          // Explicit caching requires storage at $1/M token-hour.
-          // Storage duration is unmodeled in this engine version; disable cache estimates.
           cache: null,
           sourceIds: ['google-pricing-2026-12-18'],
         },
@@ -498,11 +447,6 @@ export const RAW_CATALOG: PricingCatalog = {
       optimizationSupport: 'supported',
     },
 
-    // ─────────────────────────────────────────────────────────────
-    // Mistral  (provider id: "mistral")
-    // Batch: per-model eligibility unverified — set to null.
-    // Small 4 caching: conflicting official tables — disabled (null).
-    // ─────────────────────────────────────────────────────────────
     {
       id: 'mistral-large-4',
       providerId: 'mistral',
@@ -515,13 +459,13 @@ export const RAW_CATALOG: PricingCatalog = {
           minInputTokens: 0,
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '0.70', outputUsdPerMillion: '2.10' },
-          batch: null,     // Per-model eligibility unverified
+          batch: null,
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.07',
-            writeUsdPerMillion: null,          // Implicit caching — no write surcharge documented
+            writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
-            batchReadUsdPerMillion: null,      // Batch eligibility unverified
+            batchReadUsdPerMillion: null,
             batchWriteUsdPerMillion: null,
           },
           sourceIds: ['mistral-pricing-2026-12-18'],
@@ -552,11 +496,11 @@ export const RAW_CATALOG: PricingCatalog = {
           minInputTokens: 0,
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '0.21', outputUsdPerMillion: '0.60' },
-          batch: null,     // Per-model eligibility unverified
+          batch: null,
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.025',
-            writeUsdPerMillion: null,          // Implicit caching
+            writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: null,
             batchWriteUsdPerMillion: null,
@@ -565,7 +509,6 @@ export const RAW_CATALOG: PricingCatalog = {
         },
       ],
       quality: [
-        // Task evidence pending — no quality entries; model is baseline_only for quality filtering
       ],
       pricingNotes: [
         'Pricing confirmed; task quality evidence pending — model excluded from quality-filtered recommendations.',
@@ -586,8 +529,7 @@ export const RAW_CATALOG: PricingCatalog = {
           minInputTokens: 0,
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '0.15', outputUsdPerMillion: '0.60' },
-          batch: null,     // Per-model eligibility unverified
-          // Conflicting official tables for cache; disabled until reconciled.
+          batch: null,
           cache: null,
           sourceIds: ['mistral-pricing-2026-12-18'],
         },
@@ -602,14 +544,6 @@ export const RAW_CATALOG: PricingCatalog = {
       optimizationSupport: 'supported',
     },
 
-    // ─────────────────────────────────────────────────────────────
-    // DeepSeek  (provider id: "deepseek")
-    // Peak pricing is the conservative default (applied here).
-    // Off-peak: Pro input 0.66, output 1.98, read 0.022;
-    //            Flash input 0.15, output 0.60, read 0.003.
-    // Batch: no verified 24-hour batch offer — null.
-    // Only two distinct direct API model families; documented in PRICING_SOURCES.md.
-    // ─────────────────────────────────────────────────────────────
     {
       id: 'deepseek-v4-pro-0813',
       providerId: 'deepseek',
@@ -621,13 +555,12 @@ export const RAW_CATALOG: PricingCatalog = {
         {
           minInputTokens: 0,
           maxInputTokens: null,
-          // Peak rates (conservative default; see pricingNotes for off-peak)
           standard: { inputUsdPerMillion: '1.32', outputUsdPerMillion: '3.96' },
-          batch: null,       // No verified batch offer
+          batch: null,
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.044',
-            writeUsdPerMillion: null,          // Not documented
+            writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: null,
             batchWriteUsdPerMillion: null,
@@ -636,7 +569,6 @@ export const RAW_CATALOG: PricingCatalog = {
         },
       ],
       quality: [
-        // Composite leaderboard score lower than V4.1 Flash; task-specific evidence insufficient
       ],
       pricingNotes: [
         'Peak rates applied (conservative). Off-peak: input $0.66, output $1.98, cache read $0.022.',
@@ -658,9 +590,8 @@ export const RAW_CATALOG: PricingCatalog = {
         {
           minInputTokens: 0,
           maxInputTokens: null,
-          // Peak rates (conservative default)
           standard: { inputUsdPerMillion: '0.30', outputUsdPerMillion: '1.20' },
-          batch: null,       // No verified batch offer
+          batch: null,
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.006',
@@ -682,11 +613,6 @@ export const RAW_CATALOG: PricingCatalog = {
       optimizationSupport: 'supported',
     },
 
-    // ─────────────────────────────────────────────────────────────
-    // Together AI  (provider id: "together")
-    // Hosted open-weight models; rates are from Together, not model creators.
-    // Batch: per-model 24-hour support pending verification — null.
-    // ─────────────────────────────────────────────────────────────
     {
       id: 'muse-spark-open-816b-a42b',
       providerId: 'together',
@@ -699,11 +625,11 @@ export const RAW_CATALOG: PricingCatalog = {
           minInputTokens: 0,
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '1.25', outputUsdPerMillion: '4.25' },
-          batch: null,       // 24-hour batch support unverified
+          batch: null,
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.15',
-            writeUsdPerMillion: null,          // Not documented
+            writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: null,
             batchWriteUsdPerMillion: null,
@@ -768,7 +694,7 @@ export const RAW_CATALOG: PricingCatalog = {
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '0.17', outputUsdPerMillion: '0.25' },
           batch: null,
-          cache: null,       // No cache eligibility documented
+          cache: null,
           sourceIds: ['together-pricing-2026-12-18'],
         },
       ],

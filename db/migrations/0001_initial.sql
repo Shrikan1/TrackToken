@@ -1,5 +1,3 @@
--- TrackToken initial PostgreSQL migration, proposed v0.1.
--- Run on a development database first; requires PostgreSQL 13+.
 BEGIN;
 
 CREATE TABLE reports (
@@ -32,10 +30,8 @@ CREATE TABLE leads (
     UNIQUE (report_id, email, intent)
 );
 
--- Unique constraint already supplies the report_id-leading index for lead lookups.
 CREATE INDEX reports_created_at_idx ON reports(created_at);
 CREATE INDEX leads_created_at_idx ON leads(created_at);
--- Useful for recovering stuck email attempts / explicit retry processing.
 CREATE INDEX leads_email_pending_idx ON leads(updated_at)
     WHERE email_status IN ('pending','sending','failed','unknown');
 
