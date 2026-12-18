@@ -1,0 +1,118 @@
+# TrackToken — Architecture
+
+Status: proposed design, v0.1 | 2026-12-18
+
+This document describes the intended implementation for the Credex/Meterline assignment. It does not assert that the code, infrastructure, tests or load targets already exist. Update it as decisions are validated during development.
+
+## 1. System overview
+
+TrackToken is a no-login, text-LLM workload cost estimator and optimization report generator. It is a modular monolith deployed as one Next.js application. The AI intake is optional; calculations and recommendations are deterministic and independent of any LLM.
+
+```mermaid
+flowchart TD
+    U[Visitor] --> UI[Next.js pages and client workload state]
+    UI --> A[Route handlers and validation]
+    A --> I[AI intake service]
+    I --> R[(Redis rate limits and budget)]
+    I --> L[LLM provider]
+    I --> UI
+    A --> E[Pure TypeScript cost engine]
+    C[Versioned pricing and quality catalog] --> E
+    E --> S[Report service]
+    S --> P[(Neon PostgreSQL)]
+    A --> S
+    A --> R
+    A --> D[Lead and email service]
+    D --> P
+    D --> M[Resend]
+    P --> V[Public-safe report and OG image]
+    V --> U
+```
+
+## 2. Stack and rationale
+
+- Next.js App Router and TypeScript: one codebase and deployment, server-rendered landing/report pages and typed API boundaries.
+- Tailwind and selected shadcn/ui primitives: custom responsive design, accessible controls, no prebuilt dashboard template.
+- Zustand with localStorage: reload-safe editable workload drafts. Persist only structured workload data, not raw prompts, email or secrets.
+- Zod: validate untrusted input and LLM output at server boundaries; share schemas with UI where appropriate.
+- Neon PostgreSQL and Drizzle: durable reports and leads, explicit migrations and typed queries. Pricing is maintained as reviewed, version-controlled data instead of editable database tables for the MVP.
+- Upstash Redis: distributed atomic request limits and budget reservations across server instances. Fail closed on AI endpoint if the limiter is unavailable.
+- Resend: transactional report delivery; configure and verify a sender domain before relying on delivery to arbitrary recipients.
+- Vitest, Playwright and GitHub Actions: independent engine tests, schema tests and key end-to-end flows. CI runs lint, type-check and tests on pushes to main.
+- Vercel: managed Next.js hosting. Validate runtime limits, quotas and account access before deployment.
+- AI provider adapter: initially evaluate a low-cost Gemini Flash-class model with structured output. The specific model, billing tier and limits remain pending a live spike. Only one active intake provider is necessary for MVP; catalog support does not require API credentials from all six providers.
+
+## 3. Data flow
+
+1. Visitor enters one or more manual workload lines or submits a bounded plain-English description.
+2. Intake route validates request size, applies per-IP rate limits, reserves maximum plausible AI cost, then calls the configured model with a constrained JSON schema, fixed output limit and timeout. No tools or external actions are available to the model.
+3. Validate the returned draft against Zod and the model catalog. Unknown fields remain unresolved; inferred values are explicitly labeled. Failure returns a recoverable manual-entry state. Do not calculate before confirmation.
+4. The visitor reviews and confirms the structured workloads. The browser submits only validated workload inputs, never trusted prices or savings.
+5. The server loads the pinned catalog and engine version, calculates current spend, enumerates eligible scenarios, chooses a defensible recommendation, and creates a report snapshot. Manual mode uses no LLM.
+6. Persist the public-safe snapshot and return an opaque randomly generated slug. Public pages and OG images read only that snapshot. Show a disclosure before generation that workload volumes and costs appear on a public-by-link report.
+7. After results, optional email capture writes a private lead, stores the selected intent and sends the report link. A delivery error must not destroy the report; retain a recoverable status and avoid duplicate sends.
+
+## 4. API surface (proposed)
+
+| Method | Endpoint | Responsibility |
+|---|---|---|
+| GET | /api/models | Public catalog, sources and version |
+| POST | /api/intake | Bounded text to validated draft or manual fallback |
+| POST | /api/reports | Validate confirmed workload, compute and persist report |
+| GET | /api/reports/[slug] | Public-safe report DTO |
+| POST | /api/leads | Rate-limited email capture and delivery |
+| GET | /report/[slug]/opengraph-image | Dynamic share image (framework route convention) |
+
+Return stable error codes for validation failures, rate limits, unavailable AI and missing reports. Bound workload count, token counts, requests and payload bytes. Do not accept client-supplied pricing or savings. The server-rendered report may access the report service directly instead of making an internal HTTP call.
+
+## 5. Data storage
+
+Initial relational schema (to be finalized in database design):
+
+- reports: id UUID PK, public_slug UNIQUE, catalog_version, engine_version, workload_snapshot JSONB, result_snapshot JSONB, created_at TIMESTAMPTZ. Snapshots contain only allowlisted structured, non-identifying fields, not raw descriptions or customer-entered names.
+- leads: id UUID PK, report_id FK, normalized_email, company nullable, role nullable, spend_band nullable, intent, consent_at, created_at, email_status. Add a deduplication constraint appropriate to report/email/intent and an index on report_id. Never expose this table to public report access.
+- Redis keys: scoped IP limits, per-day AI spend counters and unique reservation records with appropriate expiration. Redis is not the canonical report or lead store.
+
+Use parameterized ORM queries, server-only credentials and migrations in version control. Do not store raw intake text in logs. Define retention/deletion and consent behavior before launch. Public-by-link is not private; use random non-sequential slugs and noindex metadata to discourage indexing.
+
+## 6. Deterministic cost engine
+
+Separate modules for catalog, eligibility, baseline pricing, traffic segments, candidate evaluation and savings attribution. Use decimal arithmetic or explicitly scaled integer units with a documented rounding policy. Round only for display.
+
+For each workload, baseline monthly cost = monthly requests × (input tokens × input rate + output tokens × output rate) / 1,000,000. Baseline is an estimate at stated list-price assumptions, not an invoice. Make existing discounts, reasoning-token assumptions and excluded charges explicit. Annual estimates assume unchanged monthly demand and rates.
+
+Candidate eligibility checks task-specific quality tier, context length, output limit and known capability constraints. The quality matrix is separate from model size or marketing tier; placements must have public evidence in MODEL_TIERS.md. Unverified models are not recommended as equivalent. A cheaper model still needs evaluation on real prompts before migration.
+
+Compare baseline, eligible full replacement and routing alternatives. Routing keeps the current model for the harder share and uses an eligible smaller model for the easy share, with a clearly stated task-specific split; zero routing where unsupported. Evaluate each scenario using disjoint synchronous and batch segments; apply cached reads, cache writes, misses and storage charges using each model's documented behavior. Enforce cacheable-prefix minimums, cache/batch compatibility, availability, context-based price brackets and time-based price schedules. Use conservative assumptions for unknown hit rate, existing discounts and traffic timing; expose them to users. Do not assume all repeated tokens are cache hits.
+
+Choose the lowest valid estimated cost including baseline as a candidate. Attribute savings by successive valid marginal changes on the selected scenario; model replacement and routing are alternatives, not automatically cumulative. Use a fixed documented lever order and ensure the breakdown sums exactly to baseline minus optimized cost. Show top three eligible model options where available; disclose if fewer exist. Meterline's hypothetical 20% discount is displayed as a separate incremental scenario on eligible remaining list-price spend; do not claim a real commercial offer or assume stacking with other discounts without stating it.
+
+## 7. Provider-specific feasibility and unresolved requirements
+
+Official documentation reviewed on 2026-12-18:
+
+- OpenAI: https://platform.openai.com/pricing/ — service-tier and model-specific token rates.
+- Anthropic: https://platform.claude.com/docs/en/about-claude/pricing and https://platform.claude.com/docs/en/build-with-claude/batch-processing — cache reads/writes and documented stacking with batches.
+- Gemini: https://ai.google.dev/gemini-api/docs/pricing — model-specific caching, batch prices and billing considerations, including upcoming changes.
+- Mistral: https://docs.mistral.ai/inference/pricing — model-specific rates.
+- DeepSeek: https://api-docs.deepseek.com/quick_start/pricing/ — peak/off-peak pricing, cache hit/miss and two distinct direct API models currently listed. Do not count retired aliases as distinct models. Investigate legitimately available hosted DeepSeek variants; if no third current model can be verified, disclose the catalog exception and rationale in BUILD_LOG.md and PRICING_SOURCES.md.
+- Groq: https://console.groq.com/docs/models and https://console.groq.com/docs/batch — model pricing availability and explicit prohibition on stacking batch and caching discounts. Some models have contact-sales pricing, so evaluate whether Together or another hosted provider has three publicly priced eligible models.
+
+This is a preliminary mechanics review, not the final verified rate catalog or benchmark matrix. Record every actual rate, URL, effective date and checked date in PRICING_SOURCES.md. Pin catalog versions; never scrape prices on the main request path.
+
+## 8. Keeping LLM cost and latency bounded
+
+Use a dedicated restricted key, no public exposure, a fixed model and bounded input/output. Suggested starting limits: 4,000 characters per description, 10 workload lines, 10 seconds timeout and 5 requests/IP/hour; tune after observing actual behavior. Enforce byte/token limits and count full system prompt, schema, reasoning/output bounds and provider overhead for budget reservation. Disable automatic retries or reserve independently for every billed attempt. Disable AI until a defensible worst-case price is verified.
+
+Reserve worst-case cost atomically before any call against a global daily USD budget (maximum $5; use a safety margin if needed), with a documented UTC day boundary. Use integer monetary units rounded upward. Reconcile against actual usage when known; retain worst-case reservation for ambiguous timeouts or failures until billing is resolved. Never release a reservation merely because a client disconnects or a request times out. Handle concurrent requests and day-boundary requests conservatively. Use a provider-side hard spending cap if one is available, but do not mistake a soft billing alert for a hard cap. Fail closed when budget accounting is unavailable. Manual calculation remains available. Apply separate lead/report rate limits, and never send a transactional email without validated user intent.
+
+## 9. Scaling to 10,000 reports/day
+
+10,000 reports/day is approximately 0.116 reports/second on average; bursts matter more than average. Keep stateless API instances, use pooled database connections, index report slugs and lead foreign keys, cache immutable public reports/OG images and serve static catalog data via CDN. Add an outbox/worker for email retries and idempotency if volume warrants it. Keep manual reporting independent from AI quota. Introduce structured latency/error/budget monitoring without logging private content. Measure peak load and database query plans before adding services. The $5/day assignment cap remains independent of traffic; a future production AI budget change requires explicit approval and a revised business model. These are scaling plans, not load-test results.
+
+## 10. Verification and open decisions
+
+- Test baseline arithmetic, zero usage, quality filtering, cache writes/misses, unsupported caching, batch compatibility, routing exclusivity, savings conservation, and committed discount.
+- Test valid/malformed/incomplete intake, timeout fallback, concurrent budget admission, and public DTO privacy. At least eight automated tests are mandatory; include at least five engine tests and two AI validation tests.
+- Run lint/type-check/tests in CI, verify transactional delivery from the live domain, test public report preview and check deployed Lighthouse mobile scores (performance >=85, accessibility >=90, best practices >=90).
+- Open: final model list and tier evidence, live AI provider/price/usage spike, sender domain and deployment credentials, exact caching/routing assumptions, and customer interview feedback. Document actual decisions and actual failures in BUILD_LOG.md and RETRO.md; never fabricate implementation history.
