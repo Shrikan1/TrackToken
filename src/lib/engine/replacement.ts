@@ -1,20 +1,15 @@
-
-import Decimal from 'decimal.js';
-import type { WorkloadLine }         from '../validation/contracts';
+import type { WorkloadLine } from '../validation/contracts';
+import { computeLineCost } from './baseline';
+import { PricingDecimal, toUsdString, ZERO_USD } from './pricing';
 import type {
-  LineBaseCost,
-  EligibleCandidate,
   CandidateOption,
+  CandidatePricingFailure,
+  EligibleCandidate,
+  LineBaseCost,
   ReplacementResult,
-  UsdString,
-}                                    from './types';
-import { computeLineCost }           from './baseline';
-
-
-const ZERO_USD: UsdString = '0.00000000';
+} from './types';
 
 const MAX_OPTIONS = 3;
-
 
 function buildTradeoff(candidate: EligibleCandidate): string {
   const { model, qualityEntry } = candidate;
@@ -22,88 +17,56 @@ function buildTradeoff(candidate: EligibleCandidate): string {
   return `${model.displayName} (${qualityEntry.tier} tier for ${task}): ${qualityEntry.note}`;
 }
 
-function priceCandidateForLine(
-  candidate: EligibleCandidate,
-  line: WorkloadLine,
-): LineBaseCost | null {
-  const substitutedLine: WorkloadLine = {
-    ...line,
-    providerId: candidate.model.providerId,
-    modelId:    candidate.model.id,
-  };
-  const result = computeLineCost(substitutedLine);
-  return result.ok ? result.value : null;
-}
-
-function computeSavings(baselineCostUsd: UsdString, candidateCostUsd: UsdString): Decimal {
-  return new Decimal(baselineCostUsd).minus(new Decimal(candidateCostUsd));
-}
-
 function sortCandidatesCheapestFirst(options: CandidateOption[]): CandidateOption[] {
   return options.sort((a, b) => {
-    const costDiff = new Decimal(a.monthlyCostUsd).comparedTo(new Decimal(b.monthlyCostUsd));
+    const costDiff = new PricingDecimal(a.monthlyCostUsd).comparedTo(b.monthlyCostUsd);
     if (costDiff !== 0) return costDiff;
+    if (a.model.id === b.model.id) return 0;
     return a.model.id < b.model.id ? -1 : 1;
   });
 }
 
-
 export function computeReplacement(
-  line:          WorkloadLine,
-  baselineCost:  LineBaseCost,
-  candidates:    EligibleCandidate[],
+  line: WorkloadLine,
+  baselineCost: LineBaseCost,
+  candidates: EligibleCandidate[],
 ): ReplacementResult {
-
-  const eligibleCount = candidates.length;
+  const baseline = new PricingDecimal(baselineCost.totalCostUsd);
   const cheaperOptions: CandidateOption[] = [];
+  const pricingFailures: CandidatePricingFailure[] = [];
 
   for (const candidate of candidates) {
-    const priced = priceCandidateForLine(candidate, line);
-
-    if (priced === null) continue;
-
-    const savings = computeSavings(baselineCost.totalCostUsd, priced.totalCostUsd);
-
+    const { providerId, id: modelId } = candidate.model;
+    const priced = computeLineCost({ ...line, providerId, modelId });
+    if (!priced.ok) {
+      pricingFailures.push({ providerId, modelId, error: priced.error });
+      continue;
+    }
+    const savings = baseline.minus(priced.value.totalCostUsd);
     if (!savings.greaterThan(0)) continue;
 
     cheaperOptions.push({
-      model:          candidate.model,
-      qualityEntry:   candidate.qualityEntry,
-      monthlyCostUsd: priced.totalCostUsd,
-      savingsUsd:     savings.toDecimalPlaces(8).toFixed(8),
-      tradeoff:       buildTradeoff(candidate),
-      sourceIds:      candidate.qualityEntry.sourceIds,
+      model: candidate.model,
+      qualityEntry: candidate.qualityEntry,
+      monthlyCostUsd: priced.value.totalCostUsd,
+      savingsUsd: toUsdString(savings),
+      tradeoff: buildTradeoff(candidate),
+      sourceIds: candidate.qualityEntry.sourceIds,
     });
   }
 
-  sortCandidatesCheapestFirst(cheaperOptions);
-
-  const topOptions = cheaperOptions.slice(0, MAX_OPTIONS);
-  const cheaperCount = cheaperOptions.length;
-
-  if (topOptions.length === 0) {
-    return {
-      workloadId:       line.id,
-      strategy:         'keep',
-      baselineCostUsd:  baselineCost.totalCostUsd,
-      optimizedCostUsd: baselineCost.totalCostUsd,
-      savingsUsd:       ZERO_USD,
-      topOptions:       [],
-      eligibleCount,
-      cheaperCount,
-    };
-  }
-
+  const topOptions = sortCandidatesCheapestFirst(cheaperOptions).slice(0, MAX_OPTIONS);
   const best = topOptions[0];
 
   return {
-    workloadId:       line.id,
-    strategy:         'replace',
-    baselineCostUsd:  baselineCost.totalCostUsd,
-    optimizedCostUsd: best.monthlyCostUsd,
-    savingsUsd:       best.savingsUsd,
+    workloadId: line.id,
+    strategy: best ? 'replace' : 'keep',
+    baselineCostUsd: baselineCost.totalCostUsd,
+    optimizedCostUsd: best?.monthlyCostUsd ?? baselineCost.totalCostUsd,
+    savingsUsd: best?.savingsUsd ?? ZERO_USD,
     topOptions,
-    eligibleCount,
-    cheaperCount,
+    eligibleCount: candidates.length,
+    cheaperCount: cheaperOptions.length,
+    pricingFailures,
   };
 }

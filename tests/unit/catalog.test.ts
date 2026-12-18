@@ -1,6 +1,6 @@
 
 import { describe, it, expect } from 'vitest';
-import { PricingCatalog } from '../../src/lib/validation/contracts';
+import { ModelCatalogEntry, PricingCatalog } from '../../src/lib/validation/contracts';
 import { RAW_CATALOG, CATALOG_VERSION } from '../../src/lib/catalog/catalog';
 import { getCatalog, getModel, getModelsByProvider } from '../../src/lib/catalog/index';
 
@@ -21,6 +21,19 @@ describe('catalog schema', () => {
   it('exports a non-empty version string matching the catalog version field', () => {
     expect(CATALOG_VERSION).toBeTruthy();
     expect(RAW_CATALOG.version).toBe(CATALOG_VERSION);
+  });
+
+  it.each([
+    { writeBilling: 'implicit', writeUsdPerMillion: '2.50', batchWriteUsdPerMillion: null },
+    { writeBilling: 'implicit', writeUsdPerMillion: null, batchWriteUsdPerMillion: '1.25' },
+    { writeBilling: 'inclusive', writeUsdPerMillion: null, batchWriteUsdPerMillion: null },
+    { writeBilling: 'surcharge', writeUsdPerMillion: null, batchWriteUsdPerMillion: null },
+    { writeBilling: undefined, writeUsdPerMillion: '2.50', batchWriteUsdPerMillion: '1.25' },
+  ])('rejects inconsistent cache write pricing $writeBilling $writeUsdPerMillion $batchWriteUsdPerMillion', (write) => {
+    const model = RAW_CATALOG.models[0];
+    const band = model.priceBands[0];
+    const priceBands = [{ ...band, cache: { ...band.cache, ...write } }];
+    expect(ModelCatalogEntry.safeParse({ ...model, priceBands }).success).toBe(false);
   });
 });
 

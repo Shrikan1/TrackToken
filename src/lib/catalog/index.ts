@@ -1,5 +1,5 @@
 
-import { PricingCatalog, ModelCatalogEntry, WorkloadLine } from '../validation/contracts';
+import { PricingCatalog, type ModelCatalogEntry, type WorkloadLine } from '../validation/contracts';
 import { RAW_CATALOG } from './catalog';
 
 
@@ -46,38 +46,56 @@ export type WorkloadValidationError =
 export function validateWorkloadAgainstCatalog(
   line: WorkloadLine,
 ): WorkloadValidationError | null {
+  const pricing = resolveWorkloadPricing(line);
+  return pricing.ok ? null : pricing.error;
+}
+
+type PriceBand = ModelCatalogEntry['priceBands'][number];
+
+export function resolveWorkloadPricing(line: WorkloadLine):
+  | { ok: true; model: ModelCatalogEntry; band: PriceBand }
+  | { ok: false; error: WorkloadValidationError } {
   const model = getModel(line.providerId, line.modelId);
 
   if (!model) {
     return {
-      code: 'UNKNOWN_MODEL',
-      message: `Model "${line.modelId}" from provider "${line.providerId}" is not in the catalog.`,
+      ok: false,
+      error: {
+        code: 'UNKNOWN_MODEL',
+        message: `Model "${line.modelId}" from provider "${line.providerId}" is not in the catalog.`,
+      },
     };
   }
 
-  const coveringBand = selectPriceBand(model, line.avgInputTokens);
-  if (!coveringBand) {
+  const band = selectPriceBand(model, line.avgInputTokens);
+  if (!band) {
     return {
-      code: 'NO_PRICE_BAND',
-      message: `No price band covers ${line.avgInputTokens} input tokens for model "${line.modelId}".`,
+      ok: false,
+      error: {
+        code: 'NO_PRICE_BAND',
+        message: `No price band covers ${line.avgInputTokens} input tokens for model "${line.modelId}".`,
+      },
     };
   }
 
   if (line.monthlyRequests > 0 && line.avgInputTokens + line.avgOutputTokens === 0) {
     return {
-      code: 'ZERO_TOKEN_USAGE',
-      message: 'A workload with requests > 0 must have at least one positive token count.',
+      ok: false,
+      error: {
+        code: 'ZERO_TOKEN_USAGE',
+        message: 'A workload with requests > 0 must have at least one positive token count.',
+      },
     };
   }
 
-  return null;
+  return { ok: true, model, band };
 }
 
 
 export function selectPriceBand(
   model: ModelCatalogEntry,
   inputTokens: number,
-): ModelCatalogEntry['priceBands'][number] | null {
+): PriceBand | null {
   for (const band of model.priceBands) {
     const withinLower = inputTokens >= band.minInputTokens;
     const withinUpper = band.maxInputTokens === null || inputTokens <= band.maxInputTokens;

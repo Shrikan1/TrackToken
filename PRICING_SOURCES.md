@@ -20,7 +20,9 @@ Official pricing: https://developers.openai.com/api/docs/pricing — checked 202
 
 | GPT-6 Luna | 0.10 | 0.50 | 0.01 | 0.05 / 0.25 | 0.125 | 0.005 | 0.0625 |
 
-Short context rates above; long-context input/output/read/write and batch rates: Astra 16/60/0.80/20, batch 8/30/0.40/10; Sol 4/15/0.20/5, batch 2/7.50/0.10/2.50; Terra 2/7.50/0.10/2.50, batch 1/3.75/0.05/1.25; Luna 0.20/0.75/0.02/0.25, batch 0.10/0.375/0.01/0.125. Writes listed use 30-minute retention; 12-hour writes cost twice the 30-minute rate. Context cutoff, model limits and cache minimum need verification before enabling.
+Short context rates appear above. Long-context input/output/read/write and batch rates are Astra 16/60/0.80/20 and batch 8/30/0.40/10, Sol 4/15/0.20/5 and batch 2/7.50/0.10/2.50, Terra 2/7.50/0.10/2.50 and batch 1/3.75/0.05/1.25, and Luna 0.20/0.75/0.02/0.25 and batch 0.10/0.375/0.01/0.125. Astra, Sol, and Luna apply long-context rates above 272,000 input tokens. [Astra model](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [Sol model](https://developers.openai.com/api/docs/models/gpt-6.2-sol), [Luna model](https://developers.openai.com/api/docs/models/gpt-6-luna).
+
+The listed 30-minute cache-write rates cover the full input charge for written tokens. A 12-hour write costs twice the 30-minute rate. The listed GPT models require a minimum 1,024-token cacheable prefix. [OpenAI prompt caching and cost calculation](https://developers.openai.com/api/docs/guides/prompt-caching).
 
 ## Anthropic
 
@@ -38,7 +40,7 @@ Official pricing: https://platform.claude.com/docs/en/about-claude/pricing — c
 
 | Claude Haiku 5.5 | 0.10 | 0.50 | 0.01 | 0.05 / 0.25 | 0.125 | 0.005 | 0.0625 |
 
-Writes shown for 5-minute TTL. One-hour writes: Fable 16, Opus 8, Sonnet 4, Haiku 0.20. Haiku prompts over 100,000 tokens: standard input/output/read/5m write 0.50/2.50/0.05/0.625; 1h write 1. Batch values calculated with documented 50% multiplier; cache modifiers stack. See https://platform.claude.com/docs/en/build-with-claude/prompt-caching — checked 2026-12-18. Verify minimum cache length and access before enabling.
+The table lists the full per-token charge for 5-minute writes. One-hour writes cost $16 for Fable, $8 for Opus, $4 for Sonnet, and $0.20 for Haiku. Haiku prompts over 100,000 tokens use standard input/output/read/5-minute-write rates of 0.50/2.50/0.05/0.625 and a 1-hour write rate of $1. The listed Claude models require a 512-token prefix. Anthropic prices ordinary input, reads, and writes as distinct token buckets. Batch values apply the documented 50% multiplier. [Anthropic prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing).
 
 ## Google
 
@@ -54,7 +56,7 @@ Official pricing: https://aistudio.google.com/docs/pricing — checked 2026-12-1
 
 | Gemini 3.5 Flash-Lite | 0.30 | 2.50 | 0.03 | 0.15 / 1.25 | — | 0.015 | — |
 
-Neon/Hydrogen: implicit caching only. Flash-Lite: explicit storage $1 per million token-hours (standard and batch), so disable explicit caching estimates until storage duration is modeled. Gemini 4 caching changes on 2027-01-12: do not apply future rates to this snapshot. Thinking tokens are billable output.
+Neon and Hydrogen use implicit caching with a 4,096-token minimum and zero storage charge. Gemini 3.5 Flash-Lite lists $1 per million token-hours of explicit storage for both standard and batch. Its caching estimate requires storage duration and stays disabled in this snapshot. Google announced Gemini 4 write billing from January 12, 2027. The catalog uses rates for the December 18 snapshot. Thinking tokens are billable output. [Gemini context caching](https://aistudio.google.com/docs/caching), [Flash-Lite pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite).
 
 ## Mistral
 
@@ -108,7 +110,11 @@ Rates are from the host, not the model creator. Verify exact API IDs, context wi
 
 - Baseline: standard uncached rates unless the user supplies current discounts or timing. Show this explicitly.
 
-- Do not assume a repeated prefix is a successful cache hit. Use separate hit/write/miss fractions and minimum cache size; include storage when applicable.
+- The estimator partitions input into repeated-prefix hits, repeated-prefix misses, and non-prefix tokens. The estimated hit rate applies only to the repeated prefix and defaults to 80%. Callers can pass a custom `Decimal` hit rate to `computeCaching`.
+
+- Catalog v1.1.0 assigns a write billing mode to each supported price band. `inclusive` bills prefix misses once at the full write rate. `surcharge` bills prefix misses at the standard input rate plus a separately documented write fee. No current provider band uses `surcharge`. `implicit` bills prefix misses at standard input rates with zero write charge. `cache: null` represents an unsupported estimate.
+
+- The cache estimator requires a storage duration for any price band with a storage fee. It preserves the standard baseline and returns `STORAGE_DURATION_REQUIRED` for those bands.
 
 - Route and replace are alternative scenarios. Split standard/batch traffic and calculate each portion using explicit compatible prices.
 

@@ -334,7 +334,7 @@ describe('deterministic tie-breaking', () => {
 
 describe('failed candidate pricing', () => {
 
-  it('skips candidates that cannot be priced without failing the whole result', () => {
+  it('returns a diagnostic for an unpriceable candidate', () => {
     const fakeModel: ModelCatalogEntry = {
       id:                   'nonexistent-model',
       providerId:           'openai',
@@ -369,6 +369,15 @@ describe('failed candidate pricing', () => {
     expect(result.strategy).toBe('keep');
     expect(result.eligibleCount).toBe(1);
     expect(result.cheaperCount).toBe(0);
+    expect(result.pricingFailures).toEqual([{
+      providerId: 'openai',
+      modelId: 'nonexistent-model',
+      error: {
+        code: 'UNKNOWN_MODEL',
+        workloadId: line.id,
+        message: expect.stringContaining('nonexistent-model'),
+      },
+    }]);
   });
 });
 

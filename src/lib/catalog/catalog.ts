@@ -1,7 +1,7 @@
 
 import type { PricingCatalog } from '../validation/contracts';
 
-export const CATALOG_VERSION = '1.0.0';
+export const CATALOG_VERSION = '1.1.0';
 
 export const RAW_CATALOG: PricingCatalog = {
   version: CATALOG_VERSION,
@@ -10,6 +10,26 @@ export const RAW_CATALOG: PricingCatalog = {
     {
       id: 'openai-pricing-2026-12-18',
       url: 'https://developers.openai.com/api/docs/pricing',
+      checkedOn: '2026-12-18',
+    },
+    {
+      id: 'openai-cache-2026-12-18',
+      url: 'https://developers.openai.com/api/docs/guides/prompt-caching',
+      checkedOn: '2026-12-18',
+    },
+    {
+      id: 'gpt-6.3-astra-2026-12-18',
+      url: 'https://developers.openai.com/api/docs/models/gpt-6.3-astra',
+      checkedOn: '2026-12-18',
+    },
+    {
+      id: 'gpt-6.2-sol-2026-12-18',
+      url: 'https://developers.openai.com/api/docs/models/gpt-6.2-sol',
+      checkedOn: '2026-12-18',
+    },
+    {
+      id: 'gpt-6-luna-2026-12-18',
+      url: 'https://developers.openai.com/api/docs/models/gpt-6-luna',
       checkedOn: '2026-12-18',
     },
     {
@@ -30,6 +50,11 @@ export const RAW_CATALOG: PricingCatalog = {
     {
       id: 'google-pricing-2026-12-18',
       url: 'https://aistudio.google.com/docs/pricing',
+      checkedOn: '2026-12-18',
+    },
+    {
+      id: 'google-cache-2026-12-18',
+      url: 'https://aistudio.google.com/docs/caching',
       checkedOn: '2026-12-18',
     },
     {
@@ -60,33 +85,35 @@ export const RAW_CATALOG: PricingCatalog = {
       priceBands: [
         {
           minInputTokens: 0,
-          maxInputTokens: 127999,
+          maxInputTokens: 272000,
           standard: { inputUsdPerMillion: '8', outputUsdPerMillion: '40' },
           batch: { inputUsdPerMillion: '4', outputUsdPerMillion: '20' },
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.40',
+            writeBilling: 'inclusive',
             writeUsdPerMillion: '10',
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.20',
             batchWriteUsdPerMillion: '5',
           },
-          sourceIds: ['openai-pricing-2026-12-18'],
+          sourceIds: ['openai-pricing-2026-12-18', 'openai-cache-2026-12-18', 'gpt-6.3-astra-2026-12-18'],
         },
         {
-          minInputTokens: 128000,
+          minInputTokens: 272001,
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '16', outputUsdPerMillion: '60' },
           batch: { inputUsdPerMillion: '8', outputUsdPerMillion: '30' },
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.80',
+            writeBilling: 'inclusive',
             writeUsdPerMillion: '20',
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.40',
             batchWriteUsdPerMillion: '10',
           },
-          sourceIds: ['openai-pricing-2026-12-18'],
+          sourceIds: ['openai-pricing-2026-12-18', 'openai-cache-2026-12-18', 'gpt-6.3-astra-2026-12-18'],
         },
       ],
       quality: [
@@ -99,7 +126,7 @@ export const RAW_CATALOG: PricingCatalog = {
       ],
       pricingNotes: [
         'Cache write retention: 30 minutes. 12-hour writes cost 2× the 30-minute rate.',
-        'Long-context band activates at 128,000 input tokens.',
+        'Long-context pricing applies above 272,000 input tokens.',
         'Batch and cache read can stack per published documentation.',
       ],
       optimizationSupport: 'supported',
@@ -115,33 +142,35 @@ export const RAW_CATALOG: PricingCatalog = {
       priceBands: [
         {
           minInputTokens: 0,
-          maxInputTokens: 127999,
+          maxInputTokens: 272000,
           standard: { inputUsdPerMillion: '2', outputUsdPerMillion: '10' },
           batch: { inputUsdPerMillion: '1', outputUsdPerMillion: '5' },
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.10',
+            writeBilling: 'inclusive',
             writeUsdPerMillion: '2.50',
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.05',
             batchWriteUsdPerMillion: '1.25',
           },
-          sourceIds: ['openai-pricing-2026-12-18'],
+          sourceIds: ['openai-pricing-2026-12-18', 'openai-cache-2026-12-18', 'gpt-6.2-sol-2026-12-18'],
         },
         {
-          minInputTokens: 128000,
+          minInputTokens: 272001,
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '4', outputUsdPerMillion: '15' },
           batch: { inputUsdPerMillion: '2', outputUsdPerMillion: '7.50' },
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.20',
+            writeBilling: 'inclusive',
             writeUsdPerMillion: '5',
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.10',
             batchWriteUsdPerMillion: '2.50',
           },
-          sourceIds: ['openai-pricing-2026-12-18'],
+          sourceIds: ['openai-pricing-2026-12-18', 'openai-cache-2026-12-18', 'gpt-6.2-sol-2026-12-18'],
         },
       ],
       quality: [
@@ -154,7 +183,7 @@ export const RAW_CATALOG: PricingCatalog = {
       ],
       pricingNotes: [
         'Cache write retention: 30 minutes.',
-        'Long-context band activates at 128,000 input tokens.',
+        'Long-context pricing applies above 272,000 input tokens.',
       ],
       optimizationSupport: 'supported',
     },
@@ -169,33 +198,35 @@ export const RAW_CATALOG: PricingCatalog = {
       priceBands: [
         {
           minInputTokens: 0,
-          maxInputTokens: 127999,
+          maxInputTokens: 272000,
           standard: { inputUsdPerMillion: '0.10', outputUsdPerMillion: '0.50' },
           batch: { inputUsdPerMillion: '0.05', outputUsdPerMillion: '0.25' },
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.01',
+            writeBilling: 'inclusive',
             writeUsdPerMillion: '0.125',
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.005',
             batchWriteUsdPerMillion: '0.0625',
           },
-          sourceIds: ['openai-pricing-2026-12-18'],
+          sourceIds: ['openai-pricing-2026-12-18', 'openai-cache-2026-12-18', 'gpt-6-luna-2026-12-18'],
         },
         {
-          minInputTokens: 128000,
+          minInputTokens: 272001,
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '0.20', outputUsdPerMillion: '0.75' },
           batch: { inputUsdPerMillion: '0.10', outputUsdPerMillion: '0.375' },
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.02',
+            writeBilling: 'inclusive',
             writeUsdPerMillion: '0.25',
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.01',
             batchWriteUsdPerMillion: '0.125',
           },
-          sourceIds: ['openai-pricing-2026-12-18'],
+          sourceIds: ['openai-pricing-2026-12-18', 'openai-cache-2026-12-18', 'gpt-6-luna-2026-12-18'],
         },
       ],
       quality: [
@@ -204,7 +235,7 @@ export const RAW_CATALOG: PricingCatalog = {
       ],
       pricingNotes: [
         'Cache write retention: 30 minutes.',
-        'Long-context band activates at 128,000 input tokens.',
+        'Long-context pricing applies above 272,000 input tokens.',
       ],
       optimizationSupport: 'supported',
     },
@@ -223,8 +254,9 @@ export const RAW_CATALOG: PricingCatalog = {
           standard: { inputUsdPerMillion: '8', outputUsdPerMillion: '40' },
           batch: { inputUsdPerMillion: '4', outputUsdPerMillion: '20' },
           cache: {
-            minPrefixTokens: 1024,
+            minPrefixTokens: 512,
             readUsdPerMillion: '0.20',
+            writeBilling: 'inclusive',
             writeUsdPerMillion: '10',
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.10',
@@ -263,8 +295,9 @@ export const RAW_CATALOG: PricingCatalog = {
           standard: { inputUsdPerMillion: '2', outputUsdPerMillion: '10' },
           batch: { inputUsdPerMillion: '1', outputUsdPerMillion: '5' },
           cache: {
-            minPrefixTokens: 1024,
+            minPrefixTokens: 512,
             readUsdPerMillion: '0.10',
+            writeBilling: 'inclusive',
             writeUsdPerMillion: '2.50',
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.05',
@@ -298,12 +331,13 @@ export const RAW_CATALOG: PricingCatalog = {
       priceBands: [
         {
           minInputTokens: 0,
-          maxInputTokens: 99999,
+          maxInputTokens: 100000,
           standard: { inputUsdPerMillion: '0.10', outputUsdPerMillion: '0.50' },
           batch: { inputUsdPerMillion: '0.05', outputUsdPerMillion: '0.25' },
           cache: {
-            minPrefixTokens: 1024,
+            minPrefixTokens: 512,
             readUsdPerMillion: '0.01',
+            writeBilling: 'inclusive',
             writeUsdPerMillion: '0.125',
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.005',
@@ -312,13 +346,14 @@ export const RAW_CATALOG: PricingCatalog = {
           sourceIds: ['anthropic-pricing-2026-12-18', 'anthropic-cache-2026-12-18'],
         },
         {
-          minInputTokens: 100000,
+          minInputTokens: 100001,
           maxInputTokens: null,
           standard: { inputUsdPerMillion: '0.50', outputUsdPerMillion: '2.50' },
           batch: { inputUsdPerMillion: '0.25', outputUsdPerMillion: '1.25' },
           cache: {
-            minPrefixTokens: 1024,
+            minPrefixTokens: 512,
             readUsdPerMillion: '0.05',
+            writeBilling: 'inclusive',
             writeUsdPerMillion: '0.625',
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: null,
@@ -332,7 +367,7 @@ export const RAW_CATALOG: PricingCatalog = {
         { taskType: 'classification_extraction', tier: 'mid', sourceIds: ['anthropic-pricing-2026-12-18'], note: 'Explicit extraction/classification positioning.' },
       ],
       pricingNotes: [
-        'Long-prompt band activates at 100,000 input tokens.',
+        'Long-context pricing applies above 100,000 input tokens.',
         'Cache write TTL: 5 minutes. 1-hour TTL above 100k: $1/M.',
         'Batch + cache stacking above 100k not documented; set to null.',
       ],
@@ -353,14 +388,15 @@ export const RAW_CATALOG: PricingCatalog = {
           standard: { inputUsdPerMillion: '3', outputUsdPerMillion: '15' },
           batch: { inputUsdPerMillion: '1.50', outputUsdPerMillion: '7.50' },
           cache: {
-            minPrefixTokens: 32768,
+            minPrefixTokens: 4096,
             readUsdPerMillion: '0.15',
+            writeBilling: 'implicit',
             writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.075',
             batchWriteUsdPerMillion: null,
           },
-          sourceIds: ['google-pricing-2026-12-18'],
+          sourceIds: ['google-pricing-2026-12-18', 'google-cache-2026-12-18'],
         },
       ],
       quality: [
@@ -393,14 +429,15 @@ export const RAW_CATALOG: PricingCatalog = {
           standard: { inputUsdPerMillion: '1.50', outputUsdPerMillion: '7.50' },
           batch: { inputUsdPerMillion: '0.75', outputUsdPerMillion: '3.75' },
           cache: {
-            minPrefixTokens: 32768,
+            minPrefixTokens: 4096,
             readUsdPerMillion: '0.075',
+            writeBilling: 'implicit',
             writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: '0.0375',
             batchWriteUsdPerMillion: null,
           },
-          sourceIds: ['google-pricing-2026-12-18'],
+          sourceIds: ['google-pricing-2026-12-18', 'google-cache-2026-12-18'],
         },
       ],
       quality: [
@@ -431,7 +468,7 @@ export const RAW_CATALOG: PricingCatalog = {
           standard: { inputUsdPerMillion: '0.30', outputUsdPerMillion: '2.50' },
           batch: { inputUsdPerMillion: '0.15', outputUsdPerMillion: '1.25' },
           cache: null,
-          sourceIds: ['google-pricing-2026-12-18'],
+          sourceIds: ['google-pricing-2026-12-18', 'google-cache-2026-12-18'],
         },
       ],
       quality: [
@@ -463,6 +500,7 @@ export const RAW_CATALOG: PricingCatalog = {
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.07',
+            writeBilling: 'implicit',
             writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: null,
@@ -500,6 +538,7 @@ export const RAW_CATALOG: PricingCatalog = {
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.025',
+            writeBilling: 'implicit',
             writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: null,
@@ -560,6 +599,7 @@ export const RAW_CATALOG: PricingCatalog = {
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.044',
+            writeBilling: 'implicit',
             writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: null,
@@ -595,6 +635,7 @@ export const RAW_CATALOG: PricingCatalog = {
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.006',
+            writeBilling: 'implicit',
             writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: null,
@@ -629,6 +670,7 @@ export const RAW_CATALOG: PricingCatalog = {
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.15',
+            writeBilling: 'implicit',
             writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: null,
@@ -663,6 +705,7 @@ export const RAW_CATALOG: PricingCatalog = {
           cache: {
             minPrefixTokens: 1024,
             readUsdPerMillion: '0.03',
+            writeBilling: 'implicit',
             writeUsdPerMillion: null,
             storageUsdPerMillionTokenHour: null,
             batchReadUsdPerMillion: null,

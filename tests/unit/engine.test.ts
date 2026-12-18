@@ -115,9 +115,9 @@ describe('decimal precision', () => {
 
 
 describe('price band selection', () => {
-  it('uses the long-context band when avgInputTokens >= 128,000', () => {
-    const shortLine = makeLine({ avgInputTokens: 127999, avgOutputTokens: 0 });
-    const longLine  = makeLine({ avgInputTokens: 128000, avgOutputTokens: 0 });
+  it('uses the OpenAI long-context band above 272,000 input tokens', () => {
+    const shortLine = makeLine({ avgInputTokens: 272_000, avgOutputTokens: 0 });
+    const longLine  = makeLine({ avgInputTokens: 272_001, avgOutputTokens: 0 });
 
     const shortResult = computeLineCost(shortLine);
     const longResult  = computeLineCost(longLine);
@@ -126,22 +126,21 @@ describe('price band selection', () => {
     expect(longResult.ok).toBe(true);
     if (!shortResult.ok || !longResult.ok) return;
 
-    expect(new Decimal(shortResult.value.inputCostUsd).equals('255.99800000')).toBe(true);
-
-    expect(new Decimal(longResult.value.inputCostUsd).equals('512.00000000')).toBe(true);
+    expect(shortResult.value.inputCostUsd).toBe('544.00000000');
+    expect(longResult.value.inputCostUsd).toBe('1088.00400000');
   });
 
   it('uses correct Haiku 5.5 band for short and long prompts', () => {
     const shortLine = makeLine({
       providerId: 'anthropic',
       modelId: 'claude-haiku-5.5',
-      avgInputTokens: 99999,
+      avgInputTokens: 100_000,
       avgOutputTokens: 0,
     });
     const longLine = makeLine({
       providerId: 'anthropic',
       modelId: 'claude-haiku-5.5',
-      avgInputTokens: 100000,
+      avgInputTokens: 100_001,
       avgOutputTokens: 0,
     });
 
@@ -152,9 +151,8 @@ describe('price band selection', () => {
     expect(longResult.ok).toBe(true);
     if (!shortResult.ok || !longResult.ok) return;
 
-    expect(new Decimal(shortResult.value.inputCostUsd).equals('9.99990000')).toBe(true);
-
-    expect(new Decimal(longResult.value.inputCostUsd).equals('50.00000000')).toBe(true);
+    expect(shortResult.value.inputCostUsd).toBe('10.00000000');
+    expect(longResult.value.inputCostUsd).toBe('50.00050000');
   });
 });
 

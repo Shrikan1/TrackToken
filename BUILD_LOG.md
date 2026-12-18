@@ -46,3 +46,13 @@ Complete this daily using actual work, hours, problems and learning. Do not comm
 
 ---
 
+## Day 3 — 2026-12-18
+
+- Implemented standalone prompt caching and batch pricing estimators with tests.
+- Reviewed published cache billing and corrected double-counted miss charges. Catalog v1.1.0 records inclusive, surcharge, and implicit write billing. Unsupported cache estimates use `cache: null`.
+- Corrected the documented OpenAI and Claude Haiku long-context boundaries and the Claude and Gemini minimum prefix lengths. Verified the Gemini 3.5 Flash-Lite storage fee and retained baseline pricing for its caching estimate because storage duration is unavailable.
+- Kept the configurable 80% default hit rate and documented the assumptions. Batch splits floor the decimal request volume and preserve the full request count.
+- Shared Decimal cost arithmetic and pricing resolution across the engine. Preserved typed failures for standalone estimates and replacement candidates.
+- Added independent pricing fixtures for inclusive writes, storage-priced caching, a true write surcharge, decimal boundaries, and failed pricing.
+- Verified 171 tests across 10 files, TypeScript, ESLint, the production build, and the prerendered `/api/models` catalog response.
+

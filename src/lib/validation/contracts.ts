@@ -129,14 +129,28 @@ export type QualityRequirement = z.infer<typeof QualityRequirement>;
 
 export const Source = z.object({ id: z.string().min(1), url: z.string().url(), checkedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict();
 const RatePair = z.object({ inputUsdPerMillion: USD, outputUsdPerMillion: USD }).strict();
+const CacheRates = z.object({
+  minPrefixTokens: Tokens,
+  readUsdPerMillion: USD,
+  storageUsdPerMillionTokenHour: USD.nullable(),
+  batchReadUsdPerMillion: USD.nullable(),
+}).strict();
+const CachePricing = z.discriminatedUnion('writeBilling', [
+  CacheRates.extend({
+    writeBilling: z.literal('implicit'),
+    writeUsdPerMillion: z.null(),
+    batchWriteUsdPerMillion: z.null(),
+  }),
+  CacheRates.extend({
+    writeBilling: z.enum(['inclusive', 'surcharge']),
+    writeUsdPerMillion: USD,
+    batchWriteUsdPerMillion: USD.nullable(),
+  }),
+]);
 const PriceBand = z.object({
   minInputTokens: Tokens, maxInputTokens: Tokens.nullable(), standard: RatePair,
   batch: RatePair.nullable(),
-  cache: z.object({
-    minPrefixTokens: Tokens, readUsdPerMillion: USD,
-    writeUsdPerMillion: USD.nullable(), storageUsdPerMillionTokenHour: USD.nullable(),
-    batchReadUsdPerMillion: USD.nullable(), batchWriteUsdPerMillion: USD.nullable(),
-  }).strict().nullable(),
+  cache: CachePricing.nullable(),
   sourceIds: z.array(z.string().min(1)).min(1),
 }).strict();
 export const ModelCatalogEntry = z.object({

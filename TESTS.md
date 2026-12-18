@@ -8,8 +8,6 @@ Run lint: `npm run lint`
 
 ### `tests/unit/contracts.test.ts` — Zod contract validation (8 tests)
 
-Validates structural correctness of the shared Zod schemas.
-
 | Test | What it checks |
 |---|---|
 | accepts a structurally valid workload | Valid `WorkloadLine` passes |
@@ -23,13 +21,11 @@ Validates structural correctness of the shared Zod schemas.
 
 ---
 
-### `tests/unit/catalog.test.ts` — Catalog integrity (16 tests)
-
-Verifies that the pricing data file is internally consistent and schema-valid.
+### `tests/unit/catalog.test.ts` — Catalog integrity (21 tests)
 
 | Group | Tests |
 |---|---|
-| Schema compliance | Passes `PricingCatalog` Zod validation; version string matches catalog field |
+| Schema compliance | Passes `PricingCatalog` Zod validation; version matches |
 | Provider coverage | All 6 providers present; ≥ 2 models each |
 | Model identity | No duplicate IDs; every band has ≥ 1 source ID; all source IDs resolve |
 | Price band sanity | Standard rates are positive decimal strings; band min ≤ max |
@@ -43,7 +39,7 @@ Verifies that the pricing data file is internally consistent and schema-valid.
 |---|---|
 | Single-line accuracy | Exact input/output/total; zero output tokens; zero input tokens; zero requests → $0 |
 | Decimal precision | No IEEE 754 drift on fractional rates; total = input + output exactly |
-| Price band selection | Long-context band activates at correct threshold (GPT Sol 128k; Haiku 100k) |
+| Price band selection | Long-context band activates at correct threshold (GPT Sol above 272k and Haiku above 100k) |
 | Error handling | UNKNOWN_MODEL, provider mismatch, INVALID_INPUT, ZERO_TOKEN_USAGE |
 | Multi-line aggregation | Conservation invariant (no double-counting); correct multi-line total; fail-fast |
 
@@ -53,10 +49,10 @@ Verifies that the pricing data file is internally consistent and schema-valid.
 
 | Group | Tests |
 |---|---|
-| Quality requirement filtering | `cheapest_that_works` allows all verified tiers; `must_stay_frontier` rejects mid/small; `good_enough` rejects small but allows frontier |
-| Optimization support gate | `baseline_only` models (`mistral-5-flash`, `deepseek-v4-pro-0813`) always excluded |
-| Task quality evidence gate | Missing task entry excluded; different-task entry excluded; returned candidates carry correct evidence |
-| Current model exclusion | Same provider + model ID excluded; cross-provider candidate with matching ID allowed |
+| Quality requirement | `cheapest_that_works` allows all verified tiers; `must_stay_frontier` rejects mid/small; `good_enough` rejects small but allows frontier |
+| Optimization support | `baseline_only` models always excluded |
+| Task quality evidence | Missing task entry excluded; different-task entry excluded; returned candidates carry correct evidence |
+| Current model exclusion | Same provider + model ID excluded; cross-provider candidate allowed |
 | Capability checks | Context window too small excluded; output limit too small excluded; exact boundary included; one token over excluded |
 | Edge cases | Empty result when no model passes; no duplicate candidates returned |
 
@@ -66,45 +62,43 @@ Verifies that the pricing data file is internally consistent and schema-valid.
 
 | Group | Tests |
 |---|---|
-| Keep strategy | No candidates → keep; topOptions empty on keep; optimizedCost = baseline on keep; all-frontier/no-cheaper → keep; zero baseline → keep (zero is not strictly positive savings); empty candidates → eligibleCount = 0 |
-| Replace strategy | Cheaper candidate → replace + correct savings; savings = baseline − optimized exactly; ≤ 3 options; sorted cheapest-first; eligibleCount = total candidates passed; cheaperCount ≤ eligibleCount |
-| Cost comparison correctness | Equal-cost excluded; more-expensive excluded; every topOption has savings > 0 |
-| Cross-provider substitution | Google model replacing Anthropic priced correctly with exact decimal check |
-| Evidence and metadata | tradeoff contains display name; tradeoff contains quality note; sourceIds match quality entry |
-| Deterministic tie-breaking | Same inputs → same order; equal-cost tie-broken alphabetically by model ID |
-| Failed candidate pricing | Unpriceable candidate skipped without failing result; eligibleCount still counts it |
-| Single candidate edge cases | Single cheaper candidate → topOptions has 1 entry; workloadId matches input |
+| Keep strategy | No candidates → keep; topOptions empty on keep; zero baseline → keep; all-frontier/no-cheaper → keep |
+| Replace strategy | Cheaper candidate → replace; savings conservation invariant; ≤ 3 options; sorted cheapest-first |
+| Cost comparison | Equal-cost excluded; more-expensive excluded; every topOption has savings > 0 |
+| Cross-provider | Google model replacing Anthropic priced correctly |
+| Evidence | tradeoff contains display name + quality note; sourceIds match quality entry |
+| Tie-breaking | Same inputs → same order; equal-cost tie-broken by model ID alphabetically |
+| Failed pricing | Returns model and provider identifiers plus the underlying error for failed pricing |
+| Edge cases | workloadId matches input |
 
 ---
 
-## Engine bug fixed (Milestone 2)
+## Milestone 3 regression coverage
 
-**`Decimal.isPositive()` returns `true` for zero** in Decimal.js — zero is considered non-negative,
-not strictly positive. The replacement engine used `!savings.isPositive()` to filter out
-non-positive savings, which incorrectly admitted zero-savings candidates as "cheaper" options.
-Fixed to `!savings.greaterThan(0)` in `replacement.ts`. This was caught by the zero-baseline test.
+| Suite | Main checks |
+|---|---|
+| `caching.test.ts` | Inclusive and implicit totals, exact prefix eligibility, baseline fallback, zero output, and fractional rates |
+| `caching_regression.test.ts` | Independent input-token conservation and billing examples, OpenAI and Claude input-price bands, and hit-rate defaults, overrides, and validation |
+| `batch.test.ts` and `batch_regression.test.ts` | Standard and batch input/output rates, whole-request rounding, split conservation, unsupported batch pricing, and savings conservation |
+| `pricing_regression.test.ts` | A separate write surcharge, storage fees with unknown duration, unknown models and price-band gaps, replacement candidate diagnostics, high-volume precision, and rounding after summation |
 
----
+### Engine behavior
 
-## Results (last run)
+- `computeCaching(line, baselineCostUsd, hitRate?)` defaults to `DEFAULT_HIT_RATE` (80%). `repeatedPrefixShare` supplies the stable portion of input. The hit rate applies to that portion and appears in the assumptions when pricing is evaluated. Finite overrides are clamped to `[0, 1]`. Non-finite values produce an `INVALID_INPUT` pricing diagnostic.
+- `hit tokens + missed prefix tokens + non-prefix tokens = total input tokens`. Inclusive write rates cover the entire charge for the miss segment. A surcharge adds a separately priced write fee to the standard miss charge. Implicit rates charge misses at standard input rates and report zero write cost. See [pricing sources](PRICING_SOURCES.md) for provider evidence and storage eligibility.
+- `computeBatch` uses `floor(monthlyRequests × batchEligibleShare)` in decimal arithmetic. Standard volume takes the exact remainder. For 100 requests with a batch share of 0.29, the split is 29 batch and 71 standard.
+- The engine prices segments with Decimal arithmetic and rounds totals to eight USD decimal places after adding segments. Individually displayed breakdown amounts can differ from the displayed total by rounding. Displayed savings equal the displayed baseline minus the displayed optimized cost.
+- Standalone estimates expose `pricingError` when workload pricing fails. Replacement results collect `pricingFailures` with provider, model, and the original error code, workload ID, and message. Priceable candidates remain eligible for ranking.
 
-```
-Test Files  5 passed (5)
-Tests       82 passed (82)
-Duration    ~1.7s
-```
+## Verification
 
-Type-check: 0 errors
-Lint: 0 warnings
-Build: clean (static `/api/models` route pre-rendered)
+Run `npm test`, `npm run type-check`, `npm run lint`, and `npm run build`.
 
----
+The Milestone 3 review passed all 171 tests across 10 files, type-checking, lint, and the production build. The prerendered `/api/models` response contained catalog v1.1.0 and the expected cache billing metadata.
 
-## Remaining to add (future milestones)
+## Remaining to add in future milestones
 
-- Caching lever tests (read/write rates, hit-rate assumptions, min-prefix enforcement)
-- Batch lever tests (eligible vs ineligible, stacking policy)
-- Routing scenario tests (easy-fraction split, frontier guard)
-- Meterline discount tests (separate attribution, stacking disclosure)
-- AI intake validation tests (≥ 2 required by SRS)
-- Full report savings conservation test across multiple levers
+- Combined batch and cache pricing
+- Routing quality and traffic split
+- Meterline discount attribution
+- AI intake and report integration
