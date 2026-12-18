@@ -90,15 +90,24 @@ Run lint: `npm run lint`
 - The engine prices segments with Decimal arithmetic and rounds totals to eight USD decimal places after adding segments. Individually displayed breakdown amounts can differ from the displayed total by rounding. Displayed savings equal the displayed baseline minus the displayed optimized cost.
 - Standalone estimates expose `pricingError` when workload pricing fails. Replacement results collect `pricingFailures` with provider, model, and the original error code, workload ID, and message. Priceable candidates remain eligible for ranking.
 
+## Milestone 4 routing coverage
+
+| Suite | Main checks |
+|---|---|
+| `routing.test.ts` | Invalid and absent splits, exact request allocation, zero usage, capability and quality gates, evidence scope, cross-provider pricing, stable ties, and exclusive savings for the selected scenario |
+| `routing.test.ts` property tests | Seeded generated checks for request and savings conservation against an independent integer pricing oracle, deterministic output, and baseline fallback for overcommitted or incomplete distributions |
+| `pricing_regression.test.ts` routing cases | Candidate price-band failures, continued ranking of priceable candidates, unrounded cost ranking, sum-then-round totals, and baseline fallback at displayed precision |
+
 ## Verification
 
 Run `npm test`, `npm run type-check`, `npm run lint`, and `npm run build`.
 
 The Milestone 3 review passed all 171 tests across 10 files, type-checking, lint, and the production build. The prerendered `/api/models` response contained catalog v1.1.0 and the expected cache billing metadata.
 
+The Milestone 4 review passed all 206 tests across 11 files, including 350 generated cases, along with type-checking, lint, and the production build.
+
 ## Remaining to add in future milestones
 
 - Combined batch and cache pricing
-- Routing quality and traffic split
 - Meterline discount attribution
 - AI intake and report integration

@@ -87,6 +87,16 @@ Compare baseline, eligible full replacement and routing alternatives. Routing ke
 
 Choose the lowest valid estimated cost including baseline as a candidate. Attribute savings by successive valid marginal changes on the selected scenario; model replacement and routing are alternatives, not automatically cumulative. Use a fixed documented lever order and ensure the breakdown sums exactly to baseline minus optimized cost. Show top three eligible model options where available; disclose if fewer exist. Meterline's hypothetical 20% discount is displayed as a separate incremental scenario on eligible remaining list-price spend; do not claim a real commercial offer or assume stacking with other discounts without stating it.
 
+### Milestone 4 routing engine
+
+`computeRouting(line, input)` takes a caller-supplied `RoutingInput` for the workload ID and catalog version. The two finite decimal shares, `routableShare` and `retainedShare`, must be within [0, 1] and sum to exactly 1. The caller supplies evaluation references for the proposed subset, bound to the exact provider, model, task and quality requirement. The engine validates that scope and uses the shared catalog eligibility rules for optimization support, task tier, context window and output limit. The caller is responsible for verifying evaluation results and representative token limits for the subset.
+
+The scenario uses one destination with a strictly lower catalog provider tier. Provider tier is a size proxy and task tier independently enforces the workload’s quality floor, including frontier-only requirements. The allocator floors the number of routable requests using Decimal.js. It retains the exact remainder on the current model and requires both segments to contain at least one request.
+
+The baseline engine prices both segments at their respective standard rates using the same per-request token averages. The engine ranks by unrounded combined cost and breaks equal-cost ties by ascending provider ID and then model ID. Routing must save money at eight-decimal USD precision. The result includes the requested distribution, applied request counts, catalog version, assumptions, candidate decisions and pricing failures. Selected destinations include catalog source IDs and the caller’s evaluation reference. Keep results preserve the original request count and cost. If the current model cannot be priced, the engine returns the baseline pricing error.
+
+`computeModelOptimization(line, { routing, replacementModels })` compares both estimates against the same standard baseline. The caller supplies the provider and model identities approved for the entire workload via `replacementModels`. These candidates pass the shared eligibility filter, and subset evaluations apply only to routing. The selector returns the cheaper scenario’s savings once and retains both estimates for inspection. Full replacement wins a tie with a saving route, keeping the selected scenario on a single model. Combined batch and cache pricing belongs to a later milestone.
+
 ## 7. Provider-specific feasibility and unresolved requirements
 
 Official documentation reviewed on 2026-12-18:

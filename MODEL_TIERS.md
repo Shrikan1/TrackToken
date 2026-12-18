@@ -78,7 +78,7 @@ Primary comparison starting point: https://artificialanalysis.ai/models/releases
 
 - Filter by context/output limits, required capabilities and task quality before price.
 
-- Routing must be a conditional scenario, with explicit easy-request split and validation of easy-request quality. Never route a must-stay-frontier workload to a non-frontier candidate.
+- Routing requires an explicit traffic split and a caller-verified evaluation for the proposed subset and exact provider, model, task and quality requirement. The engine also enforces the workload’s catalog task-tier floor. Frontier-only workloads retain the frontier requirement on the routed subset.
 
 - Recommend evaluation on actual workload before migration. Show trade-offs and confidence.
 

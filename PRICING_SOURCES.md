@@ -116,7 +116,7 @@ Rates are from the host, not the model creator. Verify exact API IDs, context wi
 
 - The cache estimator requires a storage duration for any price band with a storage fee. It preserves the standard baseline and returns `STORAGE_DURATION_REQUIRED` for those bands.
 
-- Route and replace are alternative scenarios. Split standard/batch traffic and calculate each portion using explicit compatible prices.
+- Milestone 4 prices routing and full replacement as alternative standard-rate scenarios. Routing applies the destination’s price band to the whole requests allocated to it and the current model’s band to the remainder. The selected scenario contributes its savings once. Batch and cache pricing remain standalone estimates. See the [routing engine assumptions](ARCHITECTURE.md#milestone-4-routing-engine).
 
 - Only use published batch rates or documented model-specific multipliers. If unsupported/unknown, omit the lever.
 

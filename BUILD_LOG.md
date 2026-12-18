@@ -56,3 +56,11 @@ Complete this daily using actual work, hours, problems and learning. Do not comm
 - Added independent pricing fixtures for inclusive writes, storage-priced caching, a true write surcharge, decimal boundaries, and failed pricing.
 - Verified 171 tests across 10 files, TypeScript, ESLint, the production build, and the prerendered `/api/models` catalog response.
 
+## Day 4 — 2026-12-19
+
+- Confirmed that the cache engine, regression fixtures, and pricing docs charge inclusive prefix writes once at the full write rate.
+- Added deterministic routing for explicitly supplied traffic shares and caller-verified quality evidence scoped to the routable subset. The engine preserves the workload’s task-tier floor and uses catalog provider tier as a size proxy.
+- Priced both segments at standard uncached rates with shared Decimal.js arithmetic, recorded candidate decisions and pricing failures, and preserved the baseline when the split was invalid or uneconomical.
+- Compared routing and independently approved full replacement scenarios against the same baseline. The selected scenario contributes its savings once.
+- Verified 206 tests across 11 files, including 350 generated cases, plus TypeScript, ESLint, and the production build.
+
