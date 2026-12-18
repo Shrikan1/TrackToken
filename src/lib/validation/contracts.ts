@@ -39,6 +39,20 @@ export const Workloads = z.array(WorkloadLine).min(1).max(10).superRefine((lines
     ctx.addIssue({ code: 'custom', message: 'Workload IDs must be unique.' });
   }
 });
+export const RoutingInput = z.object({
+  workloadId: LineId,
+  catalogVersion: Version,
+  distribution: z.object({ routableShare: Share, retainedShare: Share }).strict(),
+  verifiedCandidates: z.array(z.object({
+    providerId: ProviderId,
+    modelId: ModelId,
+    taskType: TaskType,
+    qualityRequirement: QualityRequirement,
+    evidenceId: z.string().trim().min(1).max(160),
+  }).strict()),
+}).strict();
+export type RoutingInput = z.infer<typeof RoutingInput>;
+
 export const IntakeRequest = z.object({ description: z.string().trim().min(1).max(4000) }).strict();
 
 const draftField = <T extends z.ZodTypeAny>(schema: T) => z.object({

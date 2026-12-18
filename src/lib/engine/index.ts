@@ -11,6 +11,9 @@ export { filterEligibleCandidates } from './eligibility';
 export { computeReplacement } from './replacement';
 export { computeCaching, DEFAULT_HIT_RATE } from './caching';
 export { computeBatch } from './batch';
+export { computeRouting } from './routing';
+export { computeModelOptimization } from './model-optimization';
+export type { RoutingInput } from '../validation/contracts';
 
 export type {
   // Shared
@@ -33,4 +36,11 @@ export type {
   // Batch
   BatchResult,
   BatchNotApplicableReason,
+  // Routing / model strategy comparison
+  RoutingAllocation,
+  RoutingCandidateDecision,
+  RoutingKeepReason,
+  RoutingResult,
+  ModelOptimizationInput,
+  ModelOptimizationResult,
 } from './types';

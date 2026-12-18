@@ -1,4 +1,4 @@
-import type { ModelCatalogEntry, TaskType, QualityTier } from '../validation/contracts';
+import type { ModelCatalogEntry, RoutingInput, TaskType, QualityTier } from '../validation/contracts';
 
 /** USD serialized as a plain decimal string. */
 export type UsdString = string;
@@ -63,6 +63,74 @@ export interface ReplacementResult {
   eligibleCount: number;
   cheaperCount: number;
   pricingFailures: CandidatePricingFailure[];
+}
+
+export type CandidateIneligibility =
+  | 'OPTIMIZATION_UNSUPPORTED'
+  | 'CURRENT_MODEL'
+  | 'CONTEXT_LIMIT'
+  | 'OUTPUT_LIMIT'
+  | 'NO_QUALIFYING_TASK_TIER';
+
+export type RoutingCandidateDecision = { providerId: string; modelId: string } & (
+  | { decision: CandidateIneligibility | 'UNKNOWN_CANDIDATE' | 'NOT_SMALLER' | 'QUALITY_VERIFICATION_MISMATCH' }
+  | { decision: 'PRICING_FAILED'; error: EngineError }
+  | { decision: 'PRICED'; monthlyCostUsd: UsdString; unroundedMonthlyCostUsd: UsdString }
+);
+
+export type RoutingKeepReason =
+  | 'NO_ROUTING_INPUT'
+  | 'INVALID_ROUTING_INPUT'
+  | 'INVALID_DISTRIBUTION'
+  | 'ZERO_REQUESTS'
+  | 'NO_WHOLE_ROUTABLE_REQUESTS'
+  | 'NO_RETAINED_REQUESTS'
+  | 'NO_ELIGIBLE_CANDIDATES'
+  | 'CANDIDATE_PRICING_FAILED'
+  | 'NOT_ECONOMICAL';
+
+export interface RoutingAllocation {
+  retainedRequests: number;
+  routedRequests: number;
+}
+
+export interface RoutingResultBase {
+  workloadId: string;
+  catalogVersion: string;
+  baselineCostUsd: UsdString;
+  optimizedCostUsd: UsdString;
+  savingsUsd: UsdString;
+  allocation: RoutingAllocation;
+  requestedDistribution?: RoutingInput['distribution'];
+  assumptions: string[];
+  candidateDecisions: RoutingCandidateDecision[];
+}
+
+export type RoutingResult = RoutingResultBase & (
+  | { strategy: 'keep'; reason: RoutingKeepReason; inputIssues?: string[] }
+  | {
+    strategy: 'route';
+    reason: 'LOWEST_COST_ROUTE';
+    destination: EligibleCandidate & { evidenceId: string; pricingSourceIds: string[] };
+    retainedCostUsd: UsdString;
+    routedCostUsd: UsdString;
+  }
+);
+
+export interface ModelOptimizationInput {
+  routing?: RoutingInput;
+  /** Candidate identities approved for the full workload. */
+  replacementModels?: ReadonlyArray<{ providerId: string; modelId: string }>;
+}
+
+export interface ModelOptimizationResult {
+  workloadId: string;
+  strategy: 'keep' | 'replace' | 'route';
+  baselineCostUsd: UsdString;
+  optimizedCostUsd: UsdString;
+  savingsUsd: UsdString;
+  replacement: ReplacementResult;
+  routing: RoutingResult;
 }
 
 export type CachingNotApplicableReason =

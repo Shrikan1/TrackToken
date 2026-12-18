@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getModel } from '../../src/lib/catalog';
-import { computeBatch, computeCaching, computeLineCost, computeReplacement } from '../../src/lib/engine';
+import { getCatalog, getModel } from '../../src/lib/catalog';
+import { computeBatch, computeCaching, computeLineCost, computeModelOptimization, computeReplacement, computeRouting } from '../../src/lib/engine';
 import type { EligibleCandidate } from '../../src/lib/engine';
 import type { ModelCatalogEntry, WorkloadLine } from '../../src/lib/validation/contracts';
 
@@ -66,6 +66,26 @@ vi.mock('../../src/lib/catalog/catalog', async importOriginal => {
       }],
     },
   ];
+  const tinyRates = [
+    { id: 'test-route-current', input: '0.026', providerTier: 'mid' },
+    { id: 'test-route-01', input: '0.008', providerTier: 'small' },
+    { id: 'test-route-02', input: '0.006', providerTier: 'small' },
+    { id: 'test-route-faint', input: '0.025', providerTier: 'small' },
+    { id: 'test-route-tie', input: '0.014', providerTier: 'small' },
+  ] as const;
+  for (const rate of tinyRates) {
+    models.push({
+      ...surchargeModel,
+      id: rate.id,
+      providerTier: rate.providerTier,
+      priceBands: [{
+        ...band,
+        standard: { inputUsdPerMillion: rate.input, outputUsdPerMillion: '0' },
+        cache: null,
+        batch: null,
+      }],
+    });
+  }
   return { ...catalogModule, RAW_CATALOG: { ...RAW_CATALOG, models } };
 });
 
@@ -81,6 +101,25 @@ const line: WorkloadLine = {
   repeatedPrefixShare: 0.5,
   batchEligibleShare: 0.5,
 };
+
+function routingInput(workload: WorkloadLine, ...modelIds: string[]) {
+  return {
+    workloadId: workload.id,
+    catalogVersion: getCatalog().version,
+    distribution: { routableShare: 0.5, retainedShare: 0.5 },
+    verifiedCandidates: modelIds.map(modelId => ({
+      providerId: 'openai',
+      modelId,
+      taskType: workload.taskType,
+      qualityRequirement: workload.qualityRequirement,
+      evidenceId: 'test-evaluation',
+    })),
+  };
+}
+
+function priceSplit(workload: WorkloadLine, ...modelIds: string[]) {
+  return computeRouting(workload, routingInput(workload, ...modelIds));
+}
 
 describe('pricing edge cases with isolated catalog fixtures', () => {
   it('adds a true write surcharge to the standard charge for four million miss tokens', () => {
@@ -150,6 +189,89 @@ describe('pricing edge cases with isolated catalog fixtures', () => {
       }],
     });
     expect(result.topOptions.map(option => option.model.id)).toEqual(['mistral-large-4']);
+  });
+
+  it('retains underlying pricing diagnostics with or without a viable routing candidate', () => {
+    expect(priceSplit(line, 'test-price-gap')).toMatchObject({
+      ok: true,
+      value: {
+        strategy: 'keep',
+        reason: 'CANDIDATE_PRICING_FAILED',
+        allocation: { retainedRequests: 10_000, routedRequests: 0 },
+        candidateDecisions: [{
+          providerId: 'openai',
+          modelId: 'test-price-gap',
+          decision: 'PRICING_FAILED',
+          error: { code: 'NO_PRICE_BAND', workloadId: line.id, message: expect.stringContaining('test-price-gap') },
+        }],
+      },
+    });
+    expect(priceSplit(line, 'test-price-gap', 'gpt-6-luna')).toMatchObject({
+      ok: true,
+      value: {
+        strategy: 'route',
+        destination: { model: { id: 'gpt-6-luna' } },
+        candidateDecisions: [
+          { modelId: 'gpt-6-luna', decision: 'PRICED' },
+          { modelId: 'test-price-gap', decision: 'PRICING_FAILED', error: { code: 'NO_PRICE_BAND' } },
+        ],
+      },
+    });
+  });
+
+  const tinyLine = {
+    ...line,
+    modelId: 'test-route-current',
+    monthlyRequests: 2,
+    avgInputTokens: 1,
+    avgOutputTokens: 0,
+  };
+
+  it('ranks unrounded route costs and rounds after adding the two segments', () => {
+    expect(priceSplit(tinyLine, 'test-route-01', 'test-route-02')).toMatchObject({
+      ok: true,
+      value: {
+        strategy: 'route',
+        destination: { model: { id: 'test-route-02' } },
+        candidateDecisions: [
+          { modelId: 'test-route-01', monthlyCostUsd: '0.00000003', unroundedMonthlyCostUsd: '0.000000034' },
+          { modelId: 'test-route-02', monthlyCostUsd: '0.00000003', unroundedMonthlyCostUsd: '0.000000032' },
+        ],
+        retainedCostUsd: '0.00000003',
+        routedCostUsd: '0.00000001',
+        optimizedCostUsd: '0.00000003',
+        baselineCostUsd: '0.00000005',
+        savingsUsd: '0.00000002',
+      },
+    });
+  });
+
+  it('keeps baseline when a split cannot save money at displayed precision', () => {
+    expect(priceSplit(tinyLine, 'test-route-faint')).toMatchObject({
+      ok: true,
+      value: {
+        strategy: 'keep',
+        reason: 'NOT_ECONOMICAL',
+        allocation: { retainedRequests: 2, routedRequests: 0 },
+        optimizedCostUsd: '0.00000005',
+        savingsUsd: '0.00000000',
+      },
+    });
+  });
+
+  it('selects the single-model replacement when both approved scenarios save the same amount', () => {
+    expect(computeModelOptimization(tinyLine, {
+      routing: routingInput(tinyLine, 'test-route-02'),
+      replacementModels: [{ providerId: 'openai', modelId: 'test-route-tie' }],
+    })).toMatchObject({
+      ok: true,
+      value: {
+        strategy: 'replace',
+        savingsUsd: '0.00000002',
+        routing: { strategy: 'route', savingsUsd: '0.00000002' },
+        replacement: { strategy: 'replace', savingsUsd: '0.00000002' },
+      },
+    });
   });
 
   it('preserves eight decimal places at the largest supported workload volume', () => {

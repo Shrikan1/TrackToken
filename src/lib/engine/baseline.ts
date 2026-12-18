@@ -3,11 +3,10 @@ import { getLinePricing, priceRequests, PricingDecimal, toUsdString } from './pr
 import type { CostResult, LineBaseCost, WorkloadCosts } from './types';
 
 export function computeLineCost(line: WorkloadLine): CostResult<LineBaseCost> {
-  const pricing = getLinePricing(line);
+  const pricing = priceStandardLine(line);
   if (!pricing.ok) return pricing;
 
-  const { model, band } = pricing.value;
-  const { input, output } = priceRequests(line, line.monthlyRequests, band.standard);
+  const { model, input, output } = pricing.value;
   return {
     ok: true,
     value: {
@@ -20,6 +19,14 @@ export function computeLineCost(line: WorkloadLine): CostResult<LineBaseCost> {
   };
 }
 
+export function priceStandardLine(line: WorkloadLine) {
+  const pricing = getLinePricing(line);
+  if (!pricing.ok) return pricing;
+
+  const charges = priceRequests(line, line.monthlyRequests, pricing.value.band.standard);
+  return { ok: true as const, value: { ...pricing.value, ...charges } };
+}
+
 export function computeWorkloadCosts(lines: WorkloadLine[]): CostResult<WorkloadCosts> {
   const lineResults: LineBaseCost[] = [];
   let runningTotal = new PricingDecimal(0);
@@ -27,7 +34,6 @@ export function computeWorkloadCosts(lines: WorkloadLine[]): CostResult<Workload
   for (const line of lines) {
     const result = computeLineCost(line);
     if (!result.ok) return result;
-
     lineResults.push(result.value);
     runningTotal = runningTotal.plus(result.value.totalCostUsd);
   }
