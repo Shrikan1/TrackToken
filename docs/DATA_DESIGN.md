@@ -74,6 +74,8 @@ Use a decimal arithmetic library for monetary computations; serialize decimal st
 
 Server validations beyond Zod: catalog/model relationships, model capabilities, correct result/workload ID pairing, routing share and candidate compatibility, nonnegative costs, sums of all line costs and lever contributions, baseline >= optimized, annual savings = 12 × monthly savings, and additional hypothetical committed-capacity discount reconciles to its eligible base. Keep technical savings separate from the 20% committed-capacity scenario. Public snapshot reason/assumption strings must be generated only by deterministic safe templates. No user names, company, email, raw intake or private lead identifiers.
 
+The unified engine returns a validated `ResultSnapshot` in `optimizeWorkloads(...).value.result`. Its decision traces carry catalog evidence, per-model request counts and pricing failures. Routing evaluation references are internal engine data and belong outside the public snapshot.
+
 ## 5. API contracts
 
 Use `{ data: ... }` on success and `{ error: { code, message } }` for recoverable errors. Never echo secrets/raw inputs, stack traces, or provider errors. Set response status consistently.

@@ -64,3 +64,10 @@ Complete this daily using actual work, hours, problems and learning. Do not comm
 - Compared routing and independently approved full replacement scenarios against the same baseline. The selected scenario contributes its savings once.
 - Verified 206 tests across 11 files, including 350 generated cases, plus TypeScript, ESLint, and the production build.
 
+### Unified optimizer
+
+- Evaluated complete current-model, replacement and routing scenarios using unrounded cohort prices. For routed workloads, only the batch overlap guaranteed by the supplied traffic shares is priced as batch.
+- Reused the cache billing rules within each cohort. Verified inclusive writes, implicit batch misses, and the fallback to disjoint batch and synchronous cache traffic when a combined rate is missing.
+- Added exact monthly and annual reconciliation, a validated report snapshot, decision traces, and a separate 20% hypothetical Meterline scenario on approved standard uncached spend.
+- Verified 220 tests across 12 files, including 150 new generated cases, plus TypeScript, ESLint, and the production build.
+

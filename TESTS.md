@@ -98,6 +98,14 @@ Run lint: `npm run lint`
 | `routing.test.ts` property tests | Seeded generated checks for request and savings conservation against an independent integer pricing oracle, deterministic output, and baseline fallback for overcommitted or incomplete distributions |
 | `pricing_regression.test.ts` routing cases | Candidate price-band failures, continued ranking of priceable candidates, unrounded cost ranking, sum-then-round totals, and baseline fallback at displayed precision |
 
+## Unified optimization coverage
+
+| Suite | Main checks |
+|---|---|
+| `optimizer.test.ts` | Complete scenario ranking, compatible and incompatible cache and batch rates, conservative routing overlap, price premiums, request and savings conservation, report validation, pricing diagnostics, zero usage and multi-workload Meterline totals |
+| `optimizer.test.ts` property test | 150 seeded workloads exercise request allocation, batch-volume bounds, exact technical savings attribution and separate committed-capacity reconciliation |
+| `pricing_regression.test.ts` | The unified optimizer retains baseline when the raw improvement disappears at eight-decimal report precision |
+
 ## Verification
 
 Run `npm test`, `npm run type-check`, `npm run lint`, and `npm run build`.
@@ -106,8 +114,8 @@ The Milestone 3 review passed all 171 tests across 10 files, type-checking, lint
 
 The Milestone 4 review passed all 206 tests across 11 files, including 350 generated cases, along with type-checking, lint, and the production build.
 
+The unified optimizer review passed all 220 tests across 12 files, including 150 new generated cases, along with type-checking, lint, and the production build.
+
 ## Remaining to add in future milestones
 
-- Combined batch and cache pricing
-- Meterline discount attribution
 - AI intake and report integration

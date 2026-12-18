@@ -116,11 +116,11 @@ Rates are from the host, not the model creator. Verify exact API IDs, context wi
 
 - The cache estimator requires a storage duration for any price band with a storage fee. It preserves the standard baseline and returns `STORAGE_DURATION_REQUIRED` for those bands.
 
-- Milestone 4 prices routing and full replacement as alternative standard-rate scenarios. Routing applies the destination’s price band to the whole requests allocated to it and the current model’s band to the remainder. The selected scenario contributes its savings once. Batch and cache pricing remain standalone estimates. See the [routing engine assumptions](ARCHITECTURE.md#milestone-4-routing-engine).
+- The unified optimizer prices each model and traffic cohort using its own price band. It considers batch with caching when the same band publishes batch prices, a batch cache read rate and any required batch cache write rate. For an implicit cache, prefix misses use that cohort’s ordinary input rate. Synchronous caching and uncached batch remain available on disjoint requests. See the [unified optimization policy](ARCHITECTURE.md#unified-optimization).
 
 - Only use published batch rates or documented model-specific multipliers. If unsupported/unknown, omit the lever.
 
-- Meterline 20% additional discount is a fictional assignment assumption, not a provider rate; show separately on eligible spend.
+- Meterline’s hypothetical 20% discount applies to the selected plan’s remaining standard uncached spend on caller-approved model identities. It appears separately from the technical savings.
 
 - Same token counts across models are an estimate; tokenization, reasoning and output lengths may differ. Exclude tools, taxes and custom enterprise contracts.
 
