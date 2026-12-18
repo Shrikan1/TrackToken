@@ -1,8 +1,7 @@
 import type { WorkloadLine } from '../validation/contracts';
 import { computeLineCost } from './baseline';
-import { filterEligibleCandidates } from './eligibility';
 import { PricingDecimal } from './pricing';
-import { computeReplacement } from './replacement';
+import { computeReplacement, getApprovedReplacementCandidates } from './replacement';
 import { computeRouting } from './routing';
 import type { CostResult, ModelOptimizationInput, ModelOptimizationResult } from './types';
 
@@ -15,10 +14,8 @@ export function computeModelOptimization(
   const routing = computeRouting(line, routingInput);
   if (!routing.ok) return routing;
 
-  const replacementCandidates = filterEligibleCandidates(line).filter(({ model }) =>
-    replacementModels.some(candidate => candidate.providerId === model.providerId && candidate.modelId === model.id),
-  );
-  const replacement = computeReplacement(line, baseline.value, replacementCandidates);
+  const { candidates } = getApprovedReplacementCandidates(line, replacementModels);
+  const replacement = computeReplacement(line, baseline.value, candidates);
   const selected = new PricingDecimal(routing.value.optimizedCostUsd).lessThan(replacement.optimizedCostUsd)
     ? routing.value
     : replacement;

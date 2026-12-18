@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getCatalog, getModel } from '../../src/lib/catalog';
-import { computeBatch, computeCaching, computeLineCost, computeModelOptimization, computeReplacement, computeRouting } from '../../src/lib/engine';
+import {
+  computeBatch, computeCaching, computeLineCost, computeModelOptimization, computeReplacement, computeRouting,
+  optimizeWorkloads,
+} from '../../src/lib/engine';
 import type { EligibleCandidate } from '../../src/lib/engine';
 import type { ModelCatalogEntry, WorkloadLine } from '../../src/lib/validation/contracts';
 
@@ -270,6 +273,27 @@ describe('pricing edge cases with isolated catalog fixtures', () => {
         savingsUsd: '0.00000002',
         routing: { strategy: 'route', savingsUsd: '0.00000002' },
         replacement: { strategy: 'replace', savingsUsd: '0.00000002' },
+      },
+    });
+  });
+
+  it('preserves the unified baseline when a raw saving disappears at report precision', () => {
+    expect(optimizeWorkloads([tinyLine], { byWorkload: {
+      [tinyLine.id]: { replacementModels: [{ providerId: 'openai', modelId: 'test-route-faint' }] },
+    } })).toMatchObject({
+      ok: true,
+      value: {
+        result: {
+          monthlySavingsUsd: '0.00000000',
+          lines: [{ strategy: 'keep', optimizedCostUsd: '0.00000005' }],
+        },
+        decisions: [{
+          selected: { strategy: 'keep', unroundedCostUsd: '0.000000052' },
+          scenarios: [
+            { strategy: 'replace', unroundedCostUsd: '0.00000005' },
+            { strategy: 'keep', unroundedCostUsd: '0.000000052' },
+          ],
+        }],
       },
     });
   });

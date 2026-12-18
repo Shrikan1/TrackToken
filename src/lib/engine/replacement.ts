@@ -1,20 +1,45 @@
+import { getModel } from '../catalog/index';
 import type { WorkloadLine } from '../validation/contracts';
 import { computeLineCost } from './baseline';
+import { checkCandidateEligibility } from './eligibility';
 import { PricingDecimal, toUsdString, ZERO_USD } from './pricing';
 import type {
   CandidateOption,
   CandidatePricingFailure,
   EligibleCandidate,
   LineBaseCost,
+  ModelIdentity,
+  ReplacementRejection,
   ReplacementResult,
 } from './types';
 
 const MAX_OPTIONS = 3;
 
-function buildTradeoff(candidate: EligibleCandidate): string {
+export function buildTradeoff(candidate: EligibleCandidate): string {
   const { model, qualityEntry } = candidate;
   const task = qualityEntry.taskType.replace(/_/g, '/');
   return `${model.displayName} (${qualityEntry.tier} tier for ${task}): ${qualityEntry.note}`;
+}
+
+export function compareModelIdentities(left: ModelIdentity, right: ModelIdentity): number {
+  if (left.providerId !== right.providerId) return left.providerId < right.providerId ? -1 : 1;
+  if (left.modelId === right.modelId) return 0;
+  return left.modelId < right.modelId ? -1 : 1;
+}
+
+export function getApprovedReplacementCandidates(line: WorkloadLine, approvals: readonly ModelIdentity[]) {
+  const candidates: EligibleCandidate[] = [];
+  const rejections: ReplacementRejection[] = [];
+  const unique = new Map(approvals.map(({ providerId, modelId }) =>
+    [JSON.stringify([providerId, modelId]), { providerId, modelId }],
+  ));
+  for (const approval of [...unique.values()].sort(compareModelIdentities)) {
+    const model = getModel(approval.providerId, approval.modelId);
+    const candidate = model ? checkCandidateEligibility(line, model) : 'UNKNOWN_CANDIDATE';
+    if (typeof candidate === 'string') rejections.push({ ...approval, reason: candidate });
+    else candidates.push(candidate);
+  }
+  return { candidates, rejections };
 }
 
 function sortCandidatesCheapestFirst(options: CandidateOption[]): CandidateOption[] {

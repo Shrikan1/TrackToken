@@ -3,8 +3,8 @@ import { getCatalog, getModel } from '../catalog/index';
 import { RoutingInput, type WorkloadLine } from '../validation/contracts';
 import { priceStandardLine } from './baseline';
 import { checkCandidateEligibility } from './eligibility';
-import { priceRequests, PricingDecimal, toUsdString, ZERO_USD } from './pricing';
-import type { CostResult, RoutingKeepReason, RoutingResult, RoutingResultBase } from './types';
+import { priceRequests, PricingDecimal, toUsdString, ZERO_USD, type PriceBand } from './pricing';
+import type { CostResult, RoutingAllocation, RoutingKeepReason, RoutingResult, RoutingResultBase } from './types';
 
 const providerTierRank = { small: 0, mid: 1, flagship: 2 } as const;
 
@@ -16,11 +16,21 @@ function candidateKey(candidate: Verification): string {
 
 interface PricedRoute {
   destination: Extract<RoutingResult, { strategy: 'route' }>['destination'];
+  band: PriceBand;
+  allocation: RoutingAllocation;
   routedCost: Decimal;
   totalCost: Decimal;
 }
 
 export function computeRouting(line: WorkloadLine, input?: RoutingInput): CostResult<RoutingResult> {
+  const evaluated = evaluateRouting(line, input);
+  return evaluated.ok ? { ok: true, value: evaluated.value.result } : evaluated;
+}
+
+export function evaluateRouting(
+  line: WorkloadLine,
+  input?: RoutingInput,
+): CostResult<{ result: RoutingResult; candidates: PricedRoute[] }> {
   const baseline = priceStandardLine(line);
   if (!baseline.ok) return baseline;
 
@@ -39,9 +49,13 @@ export function computeRouting(line: WorkloadLine, input?: RoutingInput): CostRe
     ],
     candidateDecisions: [],
   };
-  const keep = (reason: RoutingKeepReason, inputIssues?: string[]): CostResult<RoutingResult> => ({
-    ok: true,
-    value: { ...result, strategy: 'keep', reason, ...(inputIssues && { inputIssues }) },
+  const candidates: PricedRoute[] = [];
+  const keep = (reason: RoutingKeepReason, inputIssues?: string[]) => ({
+    ok: true as const,
+    value: {
+      candidates,
+      result: { ...result, strategy: 'keep' as const, reason, ...(inputIssues && { inputIssues }) },
+    },
   });
 
   if (input === undefined) return keep('NO_ROUTING_INPUT');
@@ -83,6 +97,7 @@ export function computeRouting(line: WorkloadLine, input?: RoutingInput): CostRe
   const retainedRequests = line.monthlyRequests - routedRequests;
   if (routedRequests === 0) return keep('NO_WHOLE_ROUTABLE_REQUESTS');
   if (retainedRequests === 0) return keep('NO_RETAINED_REQUESTS');
+  const allocation = { retainedRequests, routedRequests };
 
   const retained = priceRequests(line, retainedRequests, currentBand.standard);
   const retainedCost = retained.input.plus(retained.output);
@@ -130,13 +145,15 @@ export function computeRouting(line: WorkloadLine, input?: RoutingInput): CostRe
       monthlyCostUsd: toUsdString(totalCost),
       unroundedMonthlyCostUsd: totalCost.toFixed(),
     });
-    if (!best || totalCost.lessThan(best.totalCost)) {
-      best = {
-        destination: { ...candidate, evidenceId, pricingSourceIds: priced.value.band.sourceIds },
-        routedCost,
-        totalCost,
-      };
-    }
+    const option = {
+      destination: { ...candidate, evidenceId, pricingSourceIds: priced.value.band.sourceIds },
+      band: priced.value.band,
+      allocation,
+      routedCost,
+      totalCost,
+    };
+    candidates.push(option);
+    if (!best || totalCost.lessThan(best.totalCost)) best = option;
   }
 
   if (!best) {
@@ -150,15 +167,18 @@ export function computeRouting(line: WorkloadLine, input?: RoutingInput): CostRe
   return {
     ok: true,
     value: {
-      ...result,
-      strategy: 'route',
-      reason: 'LOWEST_COST_ROUTE',
-      allocation: { retainedRequests, routedRequests },
-      optimizedCostUsd,
-      savingsUsd: toUsdString(savings),
-      destination: best.destination,
-      retainedCostUsd: toUsdString(retainedCost),
-      routedCostUsd: toUsdString(best.routedCost),
+      candidates,
+      result: {
+        ...result,
+        strategy: 'route',
+        reason: 'LOWEST_COST_ROUTE',
+        allocation,
+        optimizedCostUsd,
+        savingsUsd: toUsdString(savings),
+        destination: best.destination,
+        retainedCostUsd: toUsdString(retainedCost),
+        routedCostUsd: toUsdString(best.routedCost),
+      },
     },
   };
 }

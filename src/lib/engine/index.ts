@@ -13,6 +13,7 @@ export { computeCaching, DEFAULT_HIT_RATE } from './caching';
 export { computeBatch } from './batch';
 export { computeRouting } from './routing';
 export { computeModelOptimization } from './model-optimization';
+export { optimizeWorkloads } from './optimizer';
 export type { RoutingInput } from '../validation/contracts';
 
 export type {
@@ -43,4 +44,14 @@ export type {
   RoutingResult,
   ModelOptimizationInput,
   ModelOptimizationResult,
+  // Unified optimization
+  ModelIdentity,
+  OptimizationOptions,
+  OptimizationResult,
+  WorkloadOptimizationDecision,
+  ScenarioDecision,
+  TrafficRate,
+  TrafficSegment,
+  PricingLimitation,
+  ReplacementRejection,
 } from './types';

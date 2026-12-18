@@ -15,7 +15,7 @@ export function priceTokens(tokens: Decimal, ratePerMillion: string): Decimal {
   return tokens.times(ratePerMillion).dividedBy(1_000_000);
 }
 
-type PriceBand = ModelCatalogEntry['priceBands'][number];
+export type PriceBand = ModelCatalogEntry['priceBands'][number];
 
 export function priceRequests(line: WorkloadLine, requests: number, rates: PriceBand['standard']) {
   const volume = new PricingDecimal(requests);

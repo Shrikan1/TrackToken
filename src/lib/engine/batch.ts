@@ -1,6 +1,16 @@
 import type { WorkloadLine } from '../validation/contracts';
-import { getLinePricing, priceRequests, PricingDecimal, toUsdString, ZERO_USD } from './pricing';
+import { getLinePricing, priceRequests, PricingDecimal, toUsdString, ZERO_USD, type PriceBand } from './pricing';
 import type { BatchNotApplicableReason, BatchResult, UsdString } from './types';
+
+export function allocateBatchRequests(line: WorkloadLine): number {
+  return new PricingDecimal(line.monthlyRequests).times(line.batchEligibleShare).floor().toNumber();
+}
+
+export function priceBatchRequests(line: WorkloadLine, requests: number, band: PriceBand) {
+  if (!band.batch) return null;
+  const { input, output } = priceRequests(line, requests, band.batch);
+  return input.plus(output);
+}
 
 /** Estimate standalone monthly batch savings against the supplied standard baseline. */
 export function computeBatch(line: WorkloadLine, baselineCostUsd: UsdString): BatchResult {
@@ -32,7 +42,7 @@ export function computeBatch(line: WorkloadLine, baselineCostUsd: UsdString): Ba
     };
   }
 
-  const batchRequests = new PricingDecimal(monthlyRequests).times(batchEligibleShare).floor().toNumber();
+  const batchRequests = allocateBatchRequests(line);
   const standardRequests = monthlyRequests - batchRequests;
   const notApplicable = (reason: BatchNotApplicableReason, assumptions: string[] = []): BatchResult => ({
     ...unchanged,
@@ -46,7 +56,8 @@ export function computeBatch(line: WorkloadLine, baselineCostUsd: UsdString): Ba
   if (batchEligibleShare === 0) return notApplicable('ZERO_BATCH_SHARE');
 
   const { model, band } = pricing.value;
-  if (!band.batch) {
+  const batchCost = priceBatchRequests(line, batchRequests, band);
+  if (batchCost === null) {
     return notApplicable('NO_BATCH_SUPPORT', [
       `${model.displayName} does not have published batch pricing for this token range.`,
     ]);
@@ -55,9 +66,8 @@ export function computeBatch(line: WorkloadLine, baselineCostUsd: UsdString): Ba
     return notApplicable('NO_WHOLE_BATCH_REQUESTS', ['The eligible share amounts to less than one monthly request.']);
   }
 
-  const batch = priceRequests(line, batchRequests, band.batch);
   const standard = priceRequests(line, standardRequests, band.standard);
-  const optimizedCostUsd = toUsdString(batch.input.plus(batch.output).plus(standard.input).plus(standard.output));
+  const optimizedCostUsd = toUsdString(batchCost.plus(standard.input).plus(standard.output));
   const savings = new PricingDecimal(baselineCostUsd).minus(optimizedCostUsd);
   if (!savings.greaterThan(0)) {
     return notApplicable('NOT_ECONOMICAL', ['Batch pricing produces no monthly savings at the displayed precision.']);

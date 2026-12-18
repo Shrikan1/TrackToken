@@ -1,4 +1,4 @@
-import type { ModelCatalogEntry, RoutingInput, TaskType, QualityTier } from '../validation/contracts';
+import type { ModelCatalogEntry, ResultSnapshot, RoutingInput, TaskType, QualityTier } from '../validation/contracts';
 
 /** USD serialized as a plain decimal string. */
 export type UsdString = string;
@@ -120,7 +120,7 @@ export type RoutingResult = RoutingResultBase & (
 export interface ModelOptimizationInput {
   routing?: RoutingInput;
   /** Candidate identities approved for the full workload. */
-  replacementModels?: ReadonlyArray<{ providerId: string; modelId: string }>;
+  replacementModels?: readonly ModelIdentity[];
 }
 
 export interface ModelOptimizationResult {
@@ -131,6 +131,74 @@ export interface ModelOptimizationResult {
   savingsUsd: UsdString;
   replacement: ReplacementResult;
   routing: RoutingResult;
+}
+
+export interface ModelIdentity {
+  providerId: string;
+  modelId: string;
+}
+
+export interface OptimizationOptions {
+  byWorkload?: Readonly<Record<string, ModelOptimizationInput>>;
+  /** Models eligible for the hypothetical discount on their standard uncached spend. */
+  committedCapacityModels?: readonly ModelIdentity[];
+}
+
+export type TrafficRate = 'standard' | 'standard-cache' | 'batch' | 'batch-cache';
+
+export interface TrafficSegment extends ModelIdentity {
+  requests: number;
+  batchEligible: boolean;
+  rate: TrafficRate;
+  monthlyCostUsd: UsdString;
+  pricingSourceIds: string[];
+}
+
+export type UnavailableCachePricing = Exclude<CachingNotApplicableReason, 'PRICING_FAILED' | 'NOT_ECONOMICAL'>
+  | 'NO_BATCH_CACHE_RATES';
+
+export interface PricingLimitation extends ModelIdentity {
+  requests: number;
+  rate: Exclude<TrafficRate, 'standard'>;
+  reason: UnavailableCachePricing | 'NO_BATCH_SUPPORT' | 'OPTIMIZATION_UNSUPPORTED';
+}
+
+export interface ScenarioDecision {
+  strategy: 'keep' | 'replace' | 'route';
+  candidate?: ModelIdentity;
+  qualitySourceIds?: string[];
+  routingEvidenceId?: string;
+  standardCostUsd: UsdString;
+  beforeCachingCostUsd: UsdString;
+  optimizedCostUsd: UsdString;
+  unroundedCostUsd: UsdString;
+  segments: TrafficSegment[];
+  pricingLimitations: PricingLimitation[];
+}
+
+export interface ReplacementRejection extends ModelIdentity {
+  reason: CandidateIneligibility | 'UNKNOWN_CANDIDATE';
+}
+
+export interface WorkloadOptimizationDecision {
+  workloadId: string;
+  baseline: ScenarioDecision;
+  selected: ScenarioDecision;
+  scenarios: ScenarioDecision[];
+  routing: RoutingResult;
+  replacementRejections: ReplacementRejection[];
+  pricingFailures: CandidatePricingFailure[];
+}
+
+export interface OptimizationResult {
+  catalogVersion: string;
+  result: ResultSnapshot;
+  decisions: WorkloadOptimizationDecision[];
+  annualCosts: {
+    currentUsd: UsdString;
+    optimizedUsd: UsdString;
+    combinedUsd: UsdString;
+  };
 }
 
 export type CachingNotApplicableReason =
