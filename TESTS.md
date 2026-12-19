@@ -128,6 +128,8 @@ The report API review passed all 238 tests across 13 files, including 18 integra
 
 The intake review passed all 252 tests across 14 files, including 14 intake cases, along with type-checking, lint, and the production build.
 
-## Remaining to add in future milestones
+## Leads and sharing integration
 
-- Lead delivery integration
+`tests/integration/leads-and-sharing.test.ts` exercises the lead route and report image generator against PostgreSQL via PGlite. It simulates Redis and SMTP, waits for the scheduled delivery callbacks, and renders real PNGs. The suite covers consent, deduplication under concurrent submissions, lead and recipient limits, confirmed SMTP failure and ambiguous delivery, job recovery before sending, private-field isolation, and report-specific previews.
+
+The lead and sharing review passed all 268 tests across 15 files, including 16 new cases. The production HTTP smoke check verified Open Graph and Twitter/X image URLs and the image endpoint's 404 response. Live Gmail delivery was unverified.

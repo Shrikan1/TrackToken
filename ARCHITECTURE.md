@@ -24,7 +24,7 @@ flowchart TD
     A --> R
     A --> D[Lead and email service]
     D --> P
-    D --> M[Resend]
+    D --> M[Gmail SMTP via Nodemailer]
     P --> V[Public-safe report and OG image]
     V --> U
 ```
@@ -37,7 +37,7 @@ flowchart TD
 - Zod: validate untrusted input and LLM output at server boundaries; share schemas with UI where appropriate.
 - Neon PostgreSQL and Drizzle: durable reports and leads, explicit migrations and typed queries. Pricing is maintained as reviewed, version-controlled data instead of editable database tables for the MVP.
 - Upstash Redis: distributed atomic request limits and budget reservations across server instances. Fail closed on AI endpoint if the limiter is unavailable.
-- Resend: transactional report delivery; configure and verify a sender domain before relying on delivery to arbitrary recipients.
+- Gmail SMTP via Nodemailer: transactional report delivery over implicit TLS on port 465. Use a dedicated sending account with 2-Step Verification and a server-side App Password. The host must allow outbound SMTP. [Gmail setup](https://nodemailer.com/guides/using-gmail)
 - Vitest, Playwright and GitHub Actions: independent engine tests, schema tests and key end-to-end flows. CI runs lint, type-check and tests on pushes to main.
 - Vercel: managed Next.js hosting. Validate runtime limits, quotas and account access before deployment.
 - AI provider adapter: Gemini 3.5 Flash-Lite uses the Interactions API's standard tier for one stateless structured-output call. The calculation catalog and the intake provider have independent configuration. [Intake prompt and verification](PROMPTS.md)
@@ -50,9 +50,9 @@ flowchart TD
 4. The visitor reviews and confirms the structured workloads. The browser submits only validated workload inputs, never trusted prices or savings.
 5. The server loads the pinned catalog and engine version, calculates current spend, enumerates eligible scenarios, chooses a defensible recommendation, and creates a report snapshot. Manual mode uses no LLM.
 6. Persist the public-safe snapshot and return an opaque randomly generated slug. Public pages and OG images read only that snapshot. Show a disclosure before generation that workload volumes and costs appear on a public-by-link report.
-7. After results, optional email capture writes a private lead, stores the selected intent and sends the report link. A delivery error must not destroy the report; retain a recoverable status and avoid duplicate sends.
+7. Optional lead capture validates consent and stores a private lead with the selected intent. A `save_report` submission schedules one claimable email, while call and price-alert intents record interest. Delivery failures leave the lead and report available.
 
-## 4. API surface (proposed)
+## 4. API surface
 
 | Method | Endpoint | Responsibility |
 |---|---|---|
@@ -60,22 +60,29 @@ flowchart TD
 | POST | /api/intake | Bounded text to validated draft or manual fallback |
 | POST | /api/reports | Validate confirmed workloads, calculate with the current catalog, and save or replay a report |
 | GET | /api/reports/[slug] | Read a versioned public snapshot by slug |
-| POST | /api/leads | Rate-limited email capture and delivery |
+| POST | /api/leads | Rate-limited consent and lead capture with a uniform acknowledgment |
+| GET | /report/[slug] | Saved report summary with link to data and social metadata |
 | GET | /report/[slug]/opengraph-image | Dynamic share image (framework route convention) |
 
 Return stable error codes for validation failures, rate limits, unavailable AI and missing reports. Bound workload count, token counts, requests and payload bytes. Do not accept client-supplied pricing or savings. The server-rendered report may access the report service directly instead of making an internal HTTP call.
 
 ## 5. Data storage
 
-Initial relational schema (to be finalized in database design):
-
 - Reports store an internal UUID and unique fingerprint, a unique public slug, catalog, engine and schema versions, JSONB workload and result snapshots, and the creation time. The app role can select and insert reports. The public queries select only fields covered by the versioned response contract.
-- leads: id UUID PK, report_id FK, normalized_email, company nullable, role nullable, spend_band nullable, intent, consent_at, created_at, email_status. Add a deduplication constraint appropriate to report/email/intent and an index on report_id. Never expose this table to public report access.
+- Leads are private and use the existing unique tuple of report ID, normalized email and intent. The app records the original consent time and optional lead fields. A dedicated Neon role reads report identity columns and manages lead delivery state. Public report and preview queries use the report role.
 - Redis keys: scoped IP limits, per-day AI spend counters and unique reservation records with appropriate expiration. Redis is not the canonical report or lead store.
 
 Use parameterized ORM queries, server-only credentials and migrations in version control. Do not store raw intake text in logs. Define retention/deletion and consent behavior before launch. Public-by-link is not private; use random non-sequential slugs and noindex metadata to discourage indexing.
 
 The report repository uses Drizzle over Neon HTTP. PostgreSQL's unique constraints resolve simultaneous fingerprint and slug conflicts. Each conflict lookup runs as a separate statement so it can see the committed row. Both routes disable response caching and log only the route operation, stable error code and server-generated request ID on service failures. [Drizzle insert API](https://orm.drizzle.team/docs/insert)
+
+### Report email and previews
+
+The lead endpoint returns `202` with the public report path for every valid saved submission, including duplicates. A Next.js `after` callback performs delivery without revealing SMTP timing or prior delivery state in the response. It claims `pending` as `sending` in one conditional update before contacting Gmail. Concurrent callbacks can claim the row once. Recipient limits are keyed by a hash of the normalized address, separately from the per-IP submission limit. [Next.js `after` lifecycle](https://nextjs.org/docs/app/api-reference/functions/after)
+
+SMTP acceptance records `accepted` and the message ID. Rejections record `failed`. Ambiguous results record `unknown`. A process interruption or database write failure after claiming leaves a fenced `sending` row. Requests can resume pending work after a pre-send outage or rate limit. Retrying a failed, unknown or stranded send requires operator reconciliation first. SMTP acceptance confirms the provider accepted the message for delivery.
+
+The user receives the canonical report link built from the configured `APP_URL`. The report page serves a summary and declares a large Twitter/X card. Next.js generates a 1200 × 630 PNG from the stored monthly and annual technical savings. The image and page read the same public snapshot. Image responses disable caching and indexing.
 
 ## 6. Deterministic cost engine
 

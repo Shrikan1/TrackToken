@@ -1,8 +1,8 @@
 # TrackToken — Data design and API contracts
 
-Version 0.3 · report persistence and intake API contracts
+Version 0.4 · reports, intake, leads and sharing
 
-Report persistence, the report routes, and AI intake are implemented. Lead delivery and the browser workflow remain planned.
+The report routes, AI intake, lead capture, email delivery and sharing are implemented. The browser calculator workflow remains planned.
 
 ## 1. Persistence boundaries
 
@@ -87,8 +87,8 @@ Use `{ data: ... }` on success and `{ error: { code, message } }` for recoverabl
 | POST /api/intake | IntakeRequest | 200 validated draft and generated line IDs | 400 invalid, 408 body timeout, 413 oversized, 415 unsupported media, 429 rate or budget limit, 503 unavailable or invalid draft, 504 provider timeout |
 | POST /api/reports | CreateReportRequest | 201 new public slug or 200 replay | 400 invalid, 408 body timeout, 409 stale catalog, 413 oversized, 415 unsupported media, 429 rate limit, 503 service unavailable |
 | GET /api/reports/[slug] | valid slug | 200 PublicReport | 404 missing or malformed slug, 503 unavailable or unreadable snapshot |
-| POST /api/leads | CreateLeadRequest | 201 saved/accepted or 200 existing, with truthful email status | 400 invalid, 404 report missing, 429 limit, 503 persistence failure |
-| GET /report/[slug]/opengraph-image | slug | 200 image | 404 not found |
+| POST /api/leads | CreateLeadRequest | 202 receipt and public report path | 400 invalid, 404 report missing, 429 limit, 503 unavailable |
+| GET /report/[slug]/opengraph-image | slug | 200 PNG | 404 not found, 503 unavailable |
 
 Report creation accepts up to 16 KiB of UTF-8 JSON with a five-second body deadline. The strict request schema requires public disclosure and rejects unknown fields. Model validation checks the provider/model pair, applicable price band, and context and output limits. The server calls the optimizer with its default policy. Workload inputs alone supply no verified routing distribution or committed-capacity eligibility.
 
@@ -96,14 +96,15 @@ The fingerprint is computed from the normalized workloads, schema version, engin
 
 POST returns only the public slug. GET selects the public columns and validates the strict v1 contract, including matching workload and result line IDs. Unexpected nested fields and unknown versions fail the read with a generic 503. Requests and errors carry a server-issued `X-Request-Id`. Both report endpoints send `no-store` and `noindex, nofollow` headers.
 
-Email: reserve delivery state atomically (`pending` -> `sending`) before sending; use a stable provider idempotency key where supported. Keep saved lead if email fails. `accepted` means email service accepted the request, not confirmed delivery. On ambiguous timeout use `unknown` and reconcile; do not blindly retry. Track explicit retry policy and update timestamp from server. Do not expose whether another visitor has already submitted a lead for the same email. Store separate intent for call request and price-alert interest; do not promise an actual call or automated alerts when the feature is only a signup.
+The server stores the normalized address and a database-generated consent timestamp. Only `save_report` enables a report email. Every valid saved request receives the same acknowledgment for that report path. The acknowledgment confirms capture and leaves SMTP delivery state private. A conditional database update claims delivery before the Gmail call. A later submission may pick up a pending row. SMTP failures and ambiguous sends require review before requeueing. Call and price-alert intents record interest separately. [Delivery state and configuration](../ARCHITECTURE.md#report-email-and-previews)
 
 ## 6. Redis rate limits and spending ledger
 
 | Key | Purpose |
 |---|---|
 | `rl:intake:{digest}` | intake counter with a one-hour expiry from the first attempt |
-| `rl:lead:{ipHash}:{window}` | lead IP limit |
+| `rl:lead:{digest}` | up to five lead submissions per trusted IP or shared quota per hour |
+| `rl:lead-email:{digest}` | up to three SMTP attempts per normalized address per hour |
 | `rl:report:{digest}` | report creation counter with a 60-second expiry from the first attempt |
 | `ai:budget:v1` | UTC day, settled spend, outstanding amount, and per-request pending fields |
 

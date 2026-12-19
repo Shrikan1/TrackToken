@@ -8,7 +8,7 @@ Use Node.js 22 and run `npm ci`. Copy `.env.example` to `.env.local` for the rep
 
 - `DATABASE_URL` is the Neon PostgreSQL connection URL for the app role. Include `sslmode=require` from the Neon connection settings. [Neon connection guide](https://neon.com/docs/serverless/serverless-driver)
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` point to the Redis database for this environment. [Upstash REST configuration](https://upstash.com/docs/redis/features/restapi)
-- `REPORT_RATE_LIMIT_SECRET` keys the report and intake IP counters. Generate a random secret of at least 32 bytes with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
+- `REPORT_RATE_LIMIT_SECRET` keys the IP and recipient counters. Generate a random secret of at least 32 bytes with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
 - Set `REPORT_CLIENT_IP_HEADER` only when the ingress overwrites that header with one validated client IP and all traffic arrives through that ingress. An empty setting gives each endpoint one shared quota. When configured, a missing or invalid address returns 503 on the rate-limited routes.
 
 Use `psql` and an administrative connection to the intended Neon branch to apply the tracked migrations in order. The example assumes the administrative URL is available in your shell as `DATABASE_MIGRATION_URL`.
@@ -28,6 +28,23 @@ Get the current catalog and model IDs from `GET /api/models`. Send `POST /api/re
 
 Both endpoints include `X-Request-Id`, `Cache-Control: no-store`, and `X-Robots-Tag: noindex, nofollow`. Errors use `{ "error": { "code": "…", "message": "…" } }`. Creation limits requests to 16 KiB and 20 attempts per 60-second Redis window per trusted client IP or shared quota. A 429 response includes `Retry-After` in seconds.
 
+## Leads, report email and sharing
+
+Set `LEADS_DATABASE_URL` to a dedicated Neon role on the same branch as `DATABASE_URL`. Grant it schema usage, report identity reads, lead inserts and reads, and updates to the delivery columns. The following grants assume the role is named `tracktoken_leads`.
+
+```sql
+GRANT USAGE ON SCHEMA public TO tracktoken_leads;
+GRANT SELECT (id, public_slug) ON public.reports TO tracktoken_leads;
+GRANT SELECT, INSERT ON public.leads TO tracktoken_leads;
+GRANT UPDATE (email_status, email_provider_id, updated_at) ON public.leads TO tracktoken_leads;
+```
+
+Set `GMAIL_SMTP_USER` to the sending Gmail or Google Workspace mailbox and `GMAIL_SMTP_APP_PASSWORD` to its dedicated App Password. Gmail requires 2-Step Verification for App Passwords. The runtime needs outbound access to `smtp.gmail.com:465`. Set `APP_URL` to the public HTTPS origin, such as `https://tracktoken.example`. Development supports loopback HTTP. [Google App Password setup](https://support.google.com/accounts/answer/185833) · [Nodemailer Gmail configuration](https://nodemailer.com/guides/using-gmail)
+
+`POST /api/leads` accepts `reportSlug`, `email`, `intent`, and `consent: true`. The contact may add `company`, `role`, and `spendBand`. A valid submission returns `202 { "data": { "status": "received", "reportPath": "/report/…" } }`. For `save_report`, email delivery is attempted after the response. The other intents are `request_call` and `price_alert`. The response confirms the lead was saved, and the report path remains available if delivery fails.
+
+Share `/report/[slug]` for the public report summary and social card metadata. `/report/[slug]/opengraph-image` serves the PNG. The image reports the saved technical savings in USD and omits private lead fields.
+
 ## Optional AI intake
 
 Set `GEMINI_API_KEY` to a dedicated Gemini Developer API key. The default and only approved intake model is `gemini-3.5-flash-lite`. `AI_DAILY_BUDGET_USD` defaults to 5 and accepts a lower decimal amount. Use the same durable Upstash database with eviction disabled for all instances spending from the production intake project.
@@ -44,4 +61,4 @@ Send `POST /api/intake` a JSON body such as `{"description":"We use GPT-6.2 Sol 
 
 ## Verify
 
-Run `npm run lint`, `npm run type-check`, `npm test`, and `npm run build`. Report integration tests use in-memory PostgreSQL. Intake tests run the budget scripts in a Lua interpreter with a Redis command fixture and simulate Gemini responses. See [TESTS.md](TESTS.md) for coverage.
+Run `npm run lint`, `npm run type-check`, `npm test`, and `npm run build`. Report and lead integration tests use in-memory PostgreSQL. Intake tests execute the budget scripts in a Lua interpreter. The suites simulate SMTP, Gemini, and Redis responses. See [TESTS.md](TESTS.md) for coverage.
