@@ -6,6 +6,8 @@
  * and gives one stable surface to change.
  */
 
+export const ENGINE_VERSION = '1.0.0';
+
 export { computeLineCost, computeWorkloadCosts } from './baseline';
 export { filterEligibleCandidates } from './eligibility';
 export { computeReplacement } from './replacement';

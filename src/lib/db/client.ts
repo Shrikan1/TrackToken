@@ -1,0 +1,23 @@
+import 'server-only';
+
+import { neon } from '@neondatabase/serverless';
+import { drizzle } from 'drizzle-orm/neon-http';
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+
+export type ReportDatabase = Pick<PgDatabase<PgQueryResultHKT>, 'insert' | 'select'>;
+
+export function getDatabase(): ReportDatabase {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error('Missing database configuration.');
+  const url = new URL(connectionString);
+  if (!['postgres:', 'postgresql:'].includes(url.protocol) ||
+      !url.hostname || !url.username || !url.password || url.pathname.length < 2 ||
+      !['require', 'verify-ca', 'verify-full'].includes(url.searchParams.get('sslmode') ?? '')) {
+    throw new Error('Invalid database configuration.');
+  }
+
+  const client = neon(connectionString, {
+    fetchOptions: { signal: AbortSignal.timeout(5_000), cache: 'no-store' },
+  });
+  return drizzle(client);
+}

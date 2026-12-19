@@ -15,7 +15,7 @@ const Requests = z.number().int().min(0).max(1_000_000_000);
 const Tokens = z.number().int().min(0).max(10_000_000);
 const Share = z.number().finite().min(0).max(1);
 const Version = z.string().min(1).max(100);
-const Slug = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
+export const ReportSlug = z.string().length(22).regex(/^[A-Za-z0-9_-]+$/);
 export const USD = z.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]+)?$/).max(80);
 
 export const WorkloadLine = z.object({
@@ -35,7 +35,7 @@ export const WorkloadLine = z.object({
   }
 });
 export const Workloads = z.array(WorkloadLine).min(1).max(10).superRefine((lines, ctx) => {
-  if (new Set(lines.map(line => line.id)).size !== lines.length) {
+  if (new Set(lines.map(line => line.id.toLowerCase())).size !== lines.length) {
     ctx.addIssue({ code: 'custom', message: 'Workload IDs must be unique.' });
   }
 });
@@ -81,6 +81,7 @@ export const CreateReportRequest = z.object({
   workloads: Workloads,
   publicDisclosureAccepted: z.literal(true),
 }).strict();
+export type CreateReportRequest = z.infer<typeof CreateReportRequest>;
 
 const ModelOption = z.object({
   modelId: ModelId, providerId: ProviderId, qualityTier: QualityTier,
@@ -115,16 +116,21 @@ export const ResultSnapshot = z.object({
   lines: z.array(ReportLine).min(1).max(10),
   assumptions: z.array(Assumption).max(40),
 }).strict();
+export const REPORT_SCHEMA_VERSION = 1;
 export const PublicReport = z.object({
-  slug: Slug, catalogVersion: Version, engineVersion: Version,
-  schemaVersion: z.literal(1), createdAt: z.string().datetime({ offset: true }),
+  slug: ReportSlug, catalogVersion: Version, engineVersion: Version,
+  schemaVersion: z.literal(REPORT_SCHEMA_VERSION), createdAt: z.string().datetime({ offset: true }),
   workloads: Workloads, result: ResultSnapshot,
-}).strict();
+}).strict().refine(report =>
+  report.workloads.length === report.result.lines.length &&
+  report.workloads.every((line, index) => line.id === report.result.lines[index].workloadId),
+  { message: 'Result lines must correspond to the report workloads.' },
+);
 
 export const LeadIntent = z.enum(['save_report','request_call','price_alert']);
 export const SpendBand = z.enum(['under_50','50_to_999','1000_to_4999','5000_to_19999','20000_plus']);
 export const CreateLeadRequest = z.object({
-  reportSlug: Slug,
+  reportSlug: ReportSlug,
   email: z.string().trim().email().max(254).transform(v => v.toLowerCase()),
   company: z.string().trim().min(1).max(120).optional(),
   role: z.string().trim().min(1).max(120).optional(),
