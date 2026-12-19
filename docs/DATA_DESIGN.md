@@ -1,8 +1,8 @@
 # TrackToken — Data design and API contracts
 
-Version 0.1 · proposed design · 2026-12-18
+Version 0.2 · report persistence and API contracts
 
-This is an additional planning document based on the assignment, SRS v0.1 and ARCHITECTURE.md. It is not a completed migration or tested implementation. The accompanying SQL and TypeScript are starter files.
+Report persistence and the report routes are implemented. Intake, lead delivery, and the browser workflow described here remain planned.
 
 ## 1. Persistence boundaries
 
@@ -17,6 +17,7 @@ erDiagram
     REPORTS {
       uuid id PK
       text public_slug UK
+      text fingerprint UK
       text catalog_version
       text engine_version
       integer schema_version
@@ -42,7 +43,7 @@ erDiagram
 
 The unique key `(report_id,email,intent)` supports deduplication and report lookup. The application normalizes email (case-folding is a pragmatic MVP assumption). SQL uses ON DELETE RESTRICT so report deletion cannot inadvertently erase lead records: implement deliberate transactional erasure as required. Report slugs use 16 cryptographically random bytes encoded as 22 base64url characters (retry on collision). Public-by-link is not private; show a notice before generating a report and use noindex metadata. No custom workload names or free-form AI reasons enter public snapshots. The application builds reason and assumption text from reviewed templates, not raw prompts or untrusted LLM text.
 
-Use a server-only DB role with minimum grants. Separate lead read privileges from public report access where practical. No browser database connection. Use Drizzle schema/migration as the eventual source of truth; the supplied SQL is an initial reference migration, not a second independent migration to run after Drizzle. Apply only one equivalent migration. No destructive reset is required. Future schema changes use additive migrations and explicit versioned readers. Retention/deletion periods and production email consent wording are still decisions to make before release; do not claim indefinite retention or automatic price monitoring.
+Use a server-only database role with select and insert grants on `reports`. The numbered SQL migrations own the schema, and the Drizzle table maps the `reports` table for queries. The fingerprint migration preserves older unfingerprinted rows. Future schema changes use additive migrations and versioned readers. Retention, deletion and production consent wording are still decisions to make before release.
 
 ## 2. Workload contract
 
@@ -84,34 +85,31 @@ Use `{ data: ... }` on success and `{ error: { code, message } }` for recoverabl
 |---|---|---|---|
 | GET /api/models | none | 200 catalog/version | 503 unavailable |
 | POST /api/intake | IntakeRequest | 200 validated draft and generated line IDs | 400 invalid, 429 rate/budget limit, 503 provider/validation failure, 504 timeout; all permit manual entry |
-| POST /api/reports | CreateReportRequest | 201 public report slug | 400 invalid, 409 stale catalog (reload and review), 429 rate limit, 503 persistence failure |
-| GET /api/reports/[slug] | valid slug | 200 PublicReport | 404 not found |
+| POST /api/reports | CreateReportRequest | 201 new public slug or 200 replay | 400 invalid, 408 body timeout, 409 stale catalog, 413 oversized, 415 unsupported media, 429 rate limit, 503 service unavailable |
+| GET /api/reports/[slug] | valid slug | 200 PublicReport | 404 missing or malformed slug, 503 unavailable or unreadable snapshot |
 | POST /api/leads | CreateLeadRequest | 201 saved/accepted or 200 existing, with truthful email status | 400 invalid, 404 report missing, 429 limit, 503 persistence failure |
 | GET /report/[slug]/opengraph-image | slug | 200 image | 404 not found |
 
-Report creation should have a bounded body, rate limit and abuse protection to reduce storage spam. Never trust client prices. Server-rendered report page can use service directly. Public query selects only report columns and parses via the appropriate versioned DTO. Use noindex metadata and configure public cache intentionally; deletion must invalidate caches if used. Avoid logging slugs together with lead identifiers or private metadata.
+Report creation accepts up to 16 KiB of UTF-8 JSON with a five-second body deadline. The strict request schema requires public disclosure and rejects unknown fields. Model validation checks the provider/model pair, applicable price band, and context and output limits. The server calls the optimizer with its default policy. Workload inputs alone supply no verified routing distribution or committed-capacity eligibility.
+
+The fingerprint is computed from the normalized workloads, schema version, engine version, and catalog version. JSON property order and UUID case are normalized. Workload order and IDs participate in the fingerprint because they identify and order result lines. Replays after an engine version change can create a fresh snapshot. Requests with a stale catalog receive 409. Update `ENGINE_VERSION` for engine or report policy changes that affect a result. Update the snapshot schema version and retain its predecessor's reader when changing the persisted format.
+
+POST returns only the public slug. GET selects the public columns and validates the strict v1 contract, including matching workload and result line IDs. Unexpected nested fields and unknown versions fail the read with a generic 503. Requests and errors carry a server-issued `X-Request-Id`. Both report endpoints send `no-store` and `noindex, nofollow` headers.
 
 Email: reserve delivery state atomically (`pending` -> `sending`) before sending; use a stable provider idempotency key where supported. Keep saved lead if email fails. `accepted` means email service accepted the request, not confirmed delivery. On ambiguous timeout use `unknown` and reconcile; do not blindly retry. Track explicit retry policy and update timestamp from server. Do not expose whether another visitor has already submitted a lead for the same email. Store separate intent for call request and price-alert interest; do not promise an actual call or automated alerts when the feature is only a signup.
 
-## 6. Redis budget keys (proposed)
+## 6. Redis rate limits and proposed budget keys
 
 | Key | Purpose |
 |---|---|
 | `rl:intake:{ipHash}:{window}` | intake IP limit |
 | `rl:lead:{ipHash}:{window}` | lead IP limit |
-| `rl:report:{ipHash}:{window}` | report creation limit |
+| `rl:report:{digest}` | report creation counter with a 60-second expiry from the first attempt |
 | `ai:budget:{utcDay}` | atomic daily committed + reserved cost |
 | `ai:reservation:{utcDay}:{requestId}` | idempotent reservation/reconciliation |
 
-Use a trusted proxy IP source and keyed hash, not user-controlled arbitrary headers. Use atomic reservation + reconciliation operations, integer microdollars or finer units with upward rounding, and a conservative maximum cost derived from all billable tokens and fixed limits. Fail closed if unknown billing exposure, Redis unavailable, or cap exhausted. Keep unresolved reservations charged; account for midnight/in-flight requests using a conservative boundary policy, dedicated key and provider-side spending safeguards where available. Do not claim a guaranteed $5 cap until adversarial/concurrency tests verify the implementation and provider billing assumptions.
+Report creation uses an atomic Redis script to increment the counter and set its initial expiry. Up to 20 attempts are allowed in a window. The key uses a keyed hash of a trusted proxy IP or a shared identity when no proxy header is configured. Redis failures return 503. Future budget reservations need atomic reservation and reconciliation, integer microdollars or finer units with upward rounding, and a bound on billable tokens and fixed costs. Keep unresolved reservations charged and account for midnight and in-flight requests.
 
 ## 7. Integration and test checklist
 
-1. Initialize Next.js/TypeScript with Zod and Drizzle; select and pin versions. Translate reference SQL into a Drizzle schema and generate exactly one initial migration.
-2. Run migration against disposable Neon development branch, test invalid values, uniqueness and FK behavior. Check generated schema matches reference.
-3. Place contracts in `src/lib/contracts/index.ts` (or `lib/contracts/index.ts` if no src folder). Type-check with the pinned Zod version.
-4. Build catalog semantic validation, provider-specific pricing adapters and decimal cost engine. Test malformed AI output, unknown values, duplicate workload IDs, stale catalogs, amount reconciliation and public privacy.
-5. Test repeated/concurrent lead requests, ambiguous email send, unknown slug, stale snapshots, and deletion behavior.
-6. Update ARCHITECTURE.md and SRS if actual decisions differ. Note SRS earlier timeout proposal 15 seconds versus architecture 10 seconds: choose a configurable 10-second initial deadline and validate in live spike.
-
-No database migration, TypeScript dependency build, provider request, or production deployment has been run as part of this design. Pricing and benchmark research, email sender verification, retention policy and detailed budget implementation remain outstanding.
+The automated report suite runs both SQL migrations in PostgreSQL via PGlite, exercises duplicate creation, validation, database errors, and public reads, and simulates the Redis REST responses. Apply the migrations to a disposable Neon branch and verify the deployed role and Redis configuration before release. Intake and lead delivery require their own integration checks.

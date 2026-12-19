@@ -58,8 +58,8 @@ flowchart TD
 |---|---|---|
 | GET | /api/models | Public catalog, sources and version |
 | POST | /api/intake | Bounded text to validated draft or manual fallback |
-| POST | /api/reports | Validate confirmed workload, compute and persist report |
-| GET | /api/reports/[slug] | Public-safe report DTO |
+| POST | /api/reports | Validate confirmed workloads, calculate with the current catalog, and save or replay a report |
+| GET | /api/reports/[slug] | Read a versioned public snapshot by slug |
 | POST | /api/leads | Rate-limited email capture and delivery |
 | GET | /report/[slug]/opengraph-image | Dynamic share image (framework route convention) |
 
@@ -69,11 +69,13 @@ Return stable error codes for validation failures, rate limits, unavailable AI a
 
 Initial relational schema (to be finalized in database design):
 
-- reports: id UUID PK, public_slug UNIQUE, catalog_version, engine_version, workload_snapshot JSONB, result_snapshot JSONB, created_at TIMESTAMPTZ. Snapshots contain only allowlisted structured, non-identifying fields, not raw descriptions or customer-entered names.
+- Reports store an internal UUID and unique fingerprint, a unique public slug, catalog, engine and schema versions, JSONB workload and result snapshots, and the creation time. The app role can select and insert reports. The public queries select only fields covered by the versioned response contract.
 - leads: id UUID PK, report_id FK, normalized_email, company nullable, role nullable, spend_band nullable, intent, consent_at, created_at, email_status. Add a deduplication constraint appropriate to report/email/intent and an index on report_id. Never expose this table to public report access.
 - Redis keys: scoped IP limits, per-day AI spend counters and unique reservation records with appropriate expiration. Redis is not the canonical report or lead store.
 
 Use parameterized ORM queries, server-only credentials and migrations in version control. Do not store raw intake text in logs. Define retention/deletion and consent behavior before launch. Public-by-link is not private; use random non-sequential slugs and noindex metadata to discourage indexing.
+
+The report repository uses Drizzle over Neon HTTP. PostgreSQL's unique constraints resolve simultaneous fingerprint and slug conflicts. Each conflict lookup runs as a separate statement so it can see the committed row. Both routes disable response caching and log only the route operation, stable error code and server-generated request ID on service failures. [Drizzle insert API](https://orm.drizzle.team/docs/insert)
 
 ## 6. Deterministic cost engine
 

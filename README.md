@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TrackToken
 
-## Getting Started
+TrackToken estimates LLM API costs from structured workloads and a versioned pricing catalog. The deterministic optimizer calculates savings and produces a shareable snapshot.
 
-First, run the development server:
+## Run locally
+
+Use Node.js 22 and run `npm ci`. Copy `.env.example` to `.env.local` for the report API and fill in the server-only settings.
+
+- `DATABASE_URL` is the Neon PostgreSQL connection URL for the app role. Include `sslmode=require` from the Neon connection settings. [Neon connection guide](https://neon.com/docs/serverless/serverless-driver)
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` point to the Redis database for this environment. [Upstash REST configuration](https://upstash.com/docs/redis/features/restapi)
+- `REPORT_RATE_LIMIT_SECRET` is a random secret of at least 32 bytes. For example, generate one with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
+- Set `REPORT_CLIENT_IP_HEADER` only when the ingress overwrites that header with one validated client IP and all traffic arrives through that ingress. An empty setting shares one quota across clients. When configured, a missing or invalid address makes report creation return 503.
+
+Use `psql` and an administrative connection to the intended Neon branch to apply the tracked migrations in order. The example assumes the administrative URL is available in your shell as `DATABASE_MIGRATION_URL`.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 -f db/migrations/0001_initial.sql
+psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 -f db/migrations/0002_report_fingerprint.sql
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+For a branch that already has `0001_initial.sql`, apply only `0002_report_fingerprint.sql`. Give the app role `USAGE` on the schema and `SELECT, INSERT` on `public.reports`. Keep table ownership, update and delete privileges, and access to `leads` with separate roles. Run `npm run dev` after setup.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Reports API
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Get the current catalog and model IDs from `GET /api/models`. Send `POST /api/reports` with `Content-Type: application/json`, the returned `catalogVersion`, `publicDisclosureAccepted: true`, and one to ten `workloads` matching the [workload contract](docs/DATA_DESIGN.md#2-workload-contract). A successful creation returns `201 { "data": { "slug": "…" } }`. A replay returns the same slug with `200`.
 
-## Learn More
+`GET /api/reports/[slug]` returns `200 { "data": { … } }` containing the public-by-link snapshot. Share the URL only with people who should see the workload volumes and costs. The API serves stored snapshots even when the current catalog or engine has changed.
 
-To learn more about Next.js, take a look at the following resources:
+Both endpoints include `X-Request-Id`, `Cache-Control: no-store`, and `X-Robots-Tag: noindex, nofollow`. Errors use `{ "error": { "code": "…", "message": "…" } }`. Creation limits requests to 16 KiB and 20 attempts per 60-second Redis window per trusted client IP or shared quota. A 429 response includes `Retry-After` in seconds.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Verify
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run `npm run lint`, `npm run type-check`, `npm test`, and `npm run build`. Integration tests run both SQL migrations against an in-memory PostgreSQL database and exercise the report handlers without external credentials. See [TESTS.md](TESTS.md) for coverage.

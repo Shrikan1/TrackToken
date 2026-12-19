@@ -11,6 +11,6 @@ This archive is an overlay, not a standalone Next.js application. It intentional
 7. Run `npm run lint`, `npm run type-check`, `npm test`, `npm run build`. Fix failures rather than bypassing them. Run `npm run dev` to view the app.
 8. Fill the build log with your actual work. Inspect `git status` and commit only after reviewing files and ensuring credentials are excluded.
 
-SQL migration is a draft, not executed; do not run against a production database. Reconcile migration ownership with Drizzle when implementing database access. Proposed CI is unrun. The archive does not implement MVP features. The landing page remains the generated Next.js page until you build it.
+For the current repository, follow [README.md](README.md) to configure Neon and Redis, apply the versioned SQL migrations, and run the report API and verification checks. The numbered setup above describes the original starter archive.
 
 Remaining mandatory docs to write from actual work: README.md (replace scaffold), RETRO.md, PROMPTS.md, GTM.md, UNIT_ECONOMICS.md, CUSTOMER_CONVERSATIONS.md, METRICS.md. Complete all required content and verify filenames before submission.

@@ -116,6 +116,12 @@ The Milestone 4 review passed all 206 tests across 11 files, including 350 gener
 
 The unified optimizer review passed all 220 tests across 12 files, including 150 new generated cases, along with type-checking, lint, and the production build.
 
+## Reports API integration
+
+`tests/integration/reports.test.ts` runs real report route handlers, engine calls, Drizzle queries and both migrations against PostgreSQL via PGlite. The Redis REST layer is simulated. Coverage includes concurrent and sequential duplicate creation, versioned snapshots, strict input and size limits, stale catalog and unknown slugs, redacted database failures, rate-limit failures, and protection against private fields in stored data. `npm test` includes this suite without Neon or Redis credentials.
+
+The report API review passed all 238 tests across 13 files, including 18 integration cases, along with type-checking, lint, and the production build.
+
 ## Remaining to add in future milestones
 
-- AI intake and report integration
+- AI intake and lead delivery integration
