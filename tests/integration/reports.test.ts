@@ -253,4 +253,26 @@ describe('report routes with PostgreSQL migrations', () => {
     expect(redis).toHaveBeenCalledTimes(1);
     expect(getDatabase).not.toHaveBeenCalled();
   });
+
+  it('creates, replays, and reads snapshots with the documented report role privileges', async () => {
+    await postgres.exec(`
+      CREATE ROLE tracktoken_reports;
+      GRANT USAGE ON SCHEMA public TO tracktoken_reports;
+      GRANT SELECT, INSERT ON public.reports TO tracktoken_reports;
+      SET ROLE tracktoken_reports;
+    `);
+    try {
+      const created = await post();
+      expect(created.status).toBe(201);
+      const { data: { slug } } = await created.json();
+      const replay = await post();
+      expect(replay.status).toBe(200);
+      expect(await replay.json()).toEqual({ data: { slug } });
+      expect((await get(slug)).status).toBe(200);
+      await expect(postgres.query('SELECT email FROM leads WHERE false')).rejects.toThrow(/permission denied/);
+      await expect(postgres.query('UPDATE reports SET created_at = now() WHERE false')).rejects.toThrow(/permission denied/);
+    } finally {
+      await postgres.exec('RESET ROLE');
+    }
+  });
 });

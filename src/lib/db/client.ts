@@ -17,7 +17,7 @@ function connect(connectionString: string | undefined) {
   }
 
   const client = neon(connectionString, {
-    fetchOptions: { signal: AbortSignal.timeout(5_000), cache: 'no-store' },
+    fetchOptions: { signal: AbortSignal.timeout(5_000), cache: 'no-store', redirect: 'error' },
   });
   return drizzle(client);
 }

@@ -21,7 +21,7 @@ The server appends two newlines, `Allowed catalog models:`, a newline, and a com
 
 The request uses the strict Zod `IntakeRequest` contract. It accepts `{"description":"..."}` with 1 to 4,000 characters after trimming, within the 16 KiB request body limit.
 
-The provider receives a generated JSON Schema under `response_format.schema`. Its root object has one required `workloads` array with 1 to 10 items. Every item requires all nine fields below. Each field is an object with required `value` and `quote` properties. `quote` is a string or null. All objects have `additionalProperties: false`.
+The provider receives a generated JSON Schema under `response_format.schema`. Its root object has one required `workloads` array. Every item requires all nine fields below. Each field is an object with required `value` and `quote` properties. `quote` is a string or null. All objects have `additionalProperties: false`. The application enforces 1 to 10 workloads and the field bounds locally to keep the provider's decoding grammar small. [Gemini schema complexity guidance](https://aistudio.google.com/docs/structured-output#limitations)
 
 | Field | Allowed `value`, in addition to null |
 |---|---|

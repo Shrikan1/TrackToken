@@ -33,10 +33,14 @@ export type ExtractedLine = z.infer<typeof ExtractionLine>;
 
 export const extractionJsonSchema = z.toJSONSchema(ExtractionOutput, {
   override: ({ jsonSchema }) => {
-    // The provider supports a subset of JSON Schema. Zod still checks strings locally.
+    // Keep numeric and array bounds local to avoid expanding Gemini's decoding grammar.
     delete jsonSchema.pattern;
     delete jsonSchema.minLength;
     delete jsonSchema.maxLength;
+    delete jsonSchema.minItems;
+    delete jsonSchema.maxItems;
+    delete jsonSchema.minimum;
+    delete jsonSchema.maximum;
   },
 });
 delete extractionJsonSchema.$schema;

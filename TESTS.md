@@ -135,3 +135,32 @@ The intake review passed all 252 tests across 14 files, including 14 intake case
 `tests/integration/email-quota.test.ts` executes the production Lua script using Redis command fixtures. It checks concurrent admission against the one-second, UTC-day and rolling 31-day limits, including midnight and reservation expiration. Live Resend delivery is unverified.
 
 The Resend migration passed all 281 tests across 16 files, including 29 lead, sharing, and email quota cases.
+
+## Final backend integration and security verification — 2026-12-19
+
+### Automated and simulated checks
+
+- `npm test`: **284 tests passed across 17 files**. This includes PGlite/PostgreSQL route tests, Lua budget and quota simulations, mocked provider responses, and the restricted report-role workflow. These tests do not contact Neon, Upstash, Gemini, or Resend.
+- `npm run lint`: passed.
+- `npm run type-check`: passed.
+- `npm run build`: passed with Next.js 16.5.3; report, intake, lead, retrieval, and Open Graph routes were emitted.
+- Added a test that creates a PostgreSQL report role with only schema usage and report `SELECT`/`INSERT`, creates and replays a report, reads it, and confirms that lead reads and report updates are denied. Added a unit test that verifies Neon HTTP queries reject redirects so connection credentials are not forwarded.
+- Reduced the generated Gemini JSON Schema by keeping field bounds in local Zod validation. The live request below confirmed that this provider request shape is accepted; all output still passes strict local schemas and quote grounding.
+
+### Live service checks
+
+These checks used the credentials from the ignored `.env.local`, the configured Neon branch and Upstash database, synthetic workload values, and a random report fixture. No existing rows were changed or deleted. Synthetic verification rows and the budget accounting record were retained.
+
+| Service or flow | Observed result |
+|---|---|
+| Neon report role | Connected after the connection URL was refreshed. The role can select and insert reports, but cannot update or delete them or access leads. |
+| Neon lead role | Connected on the same branch with the separately restricted lead privileges; report identity lookup and lead capture were exercised. |
+| Report API | A synthetic report was created with `201`, replayed to the same slug with `200`, and retrieved with `200`. The returned DTO contained only approved snapshot fields; the fingerprint and private lead email were absent. |
+| Upstash and rate limits | Authenticated `PING` succeeded. The fresh AI ledger was initialized with authorization. `REPORT_CLIENT_IP_HEADER` is unset, so rate limits use the documented shared quota rather than per-IP buckets. One live Gemini request settled at measured usage; a pending conservative reservation from an earlier Gemini HTTP 400 remains held rather than being guessed away. |
+| Gemini intake | One synthetic `POST /api/intake` returned `200`, catalog v1.1.0, and one validated line. The fields were labeled explicit, inferred, and unknown (3, 1, and 5 respectively). No raw description was logged. |
+| Lead capture | One isolated synthetic lead with consent was saved under a non-email intent and returned the uniform `202` response. This did not trigger email delivery. |
+| Social preview | The page returned `200` with Open Graph and Twitter metadata; the first request rendered its temporary-unavailable fallback after a database read failure. One immediate retry returned the report summary with noindex metadata. The image returned `200 image/png` at 1200 × 630. The transient read failure was not diagnosable from sanitized logs. |
+| Resend account/quota | Read-only authentication and quota checks succeeded. Free-plan limits were observed as 100 sends per day and 3,000 per month. |
+| Resend delivery | **Not sent.** At the last configuration check, the sender domain was unverified, `APP_URL` was `http://localhost`, and the API key had full access. The approved one-recipient send remains pending a verified sender, public HTTPS URL, and sending-only key. |
+
+The successful live checks above are distinct from the automated simulations. They do not constitute load testing, deliverability verification, inbox placement testing, or production deployment validation. Do not enable transactional delivery until the Resend configuration findings are corrected and the single approved send is completed.

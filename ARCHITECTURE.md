@@ -1,8 +1,8 @@
 # TrackToken — Architecture
 
-Status: proposed design, v0.1 | 2026-12-18
+Status: backend implemented; final live email verification is pending configuration | v0.1 | 2026-12-19
 
-This document describes the intended implementation for the Credex/Meterline assignment. It does not assert that the code, infrastructure, tests or load targets already exist. Update it as decisions are validated during development.
+This document describes the implemented architecture. [TESTS.md](TESTS.md) records automated results separately from live service checks, including configuration blockers and items that have not been verified. Load targets and unrun checks are not presented as completed results.
 
 ## 1. System overview
 
@@ -143,9 +143,8 @@ Before any call, Redis atomically reserves the maximum exposure against the glob
 
 10,000 reports/day is approximately 0.116 reports/second on average; bursts matter more than average. Keep stateless API instances, use pooled database connections, index report slugs and lead foreign keys, cache immutable public reports/OG images and serve static catalog data via CDN. Add an outbox/worker for email retries and idempotency if volume warrants it. Keep manual reporting independent from AI quota. Introduce structured latency/error/budget monitoring without logging private content. Measure peak load and database query plans before adding services. The $5/day assignment cap remains independent of traffic; a future production AI budget change requires explicit approval and a revised business model. These are scaling plans, not load-test results.
 
-## 10. Verification and open decisions
+## 10. Verification status and operational limits
 
-- Test baseline arithmetic, zero usage, quality filtering, cache writes/misses, unsupported caching, batch compatibility, routing exclusivity, savings conservation, and committed discount.
-- Test valid/malformed/incomplete intake, timeout fallback, concurrent budget admission, and public DTO privacy. At least eight automated tests are mandatory; include at least five engine tests and two AI validation tests.
-- Run lint/type-check/tests in CI, verify transactional delivery from the live domain, test public report preview and check deployed Lighthouse mobile scores (performance >=85, accessibility >=90, best practices >=90).
-- Open: final model list and tier evidence, live AI provider/price/usage spike, sender domain and deployment credentials, exact caching/routing assumptions, and customer interview feedback. Document actual decisions and actual failures in BUILD_LOG.md and RETRO.md; never fabricate implementation history.
+The backend verification run and its evidence are recorded in [TESTS.md](TESTS.md). The automated suite, type-check, lint, production build, restricted Neon role checks, public report path, AI extraction, and social preview were verified. A live transactional email was not sent because the configured sender domain was unverified and `APP_URL` pointed to loopback. The active Resend key was also observed with full access; replace it with a domain-scoped sending-only key before enabling delivery. These findings are configuration blockers, not successful email verification.
+
+Delivery currently runs through a Next.js `after` callback. It is best-effort and is not a durable queue: process interruption can leave a claimed lead in `sending`. A worker/outbox and operational reconciliation are future reliability work. Likewise, the 10,000 reports/day figure above is a sizing target; no load test, deployed Lighthouse run, or production-scale benchmark was performed.

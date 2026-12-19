@@ -71,3 +71,20 @@ Complete this daily using actual work, hours, problems and learning. Do not comm
 - Added exact monthly and annual reconciliation, a validated report snapshot, decision traces, and a separate 20% hypothetical Meterline scenario on approved standard uncached spend.
 - Verified 220 tests across 12 files, including 150 new generated cases, plus TypeScript, ESLint, and the production build.
 
+## Day 5 — 2026-12-19
+
+**Hours worked:** not recorded
+**Shipped today:**
+- Hardened Neon HTTP queries against redirects and added a regression test so connection credentials cannot be forwarded by a redirect.
+- Added a PostgreSQL integration check for the report role's least-privilege grants.
+- Simplified the Gemini structured-output schema while retaining strict local Zod bounds and validation. One live synthetic extraction then succeeded with grounded explicit, inferred, and unknown values.
+- Verified automated tests (284 across 17 files), ESLint, TypeScript, and the production build.
+- Rechecked live Neon report/lead roles, Upstash, report creation/replay/retrieval, a consented synthetic lead, and the 1200 × 630 social image. Results and simulation boundaries are in TESTS.md.
+- Documented the pending Resend blockers: unverified sender domain, loopback `APP_URL`, and a full-access key. No email was sent; the approved one-recipient verification remains pending corrected configuration.
+
+**Security findings and limitations:**
+- The report role cannot mutate snapshots or read leads. The lead role is separate. Public report DTOs omit the internal fingerprint and private lead data.
+- The unresolved reservation from an earlier Gemini HTTP 400 remains conservatively held in the $5 daily ledger. No manual accounting adjustment was made.
+- Email delivery uses a best-effort Next.js `after` callback, not a durable worker. A process interruption can leave a claim in `sending`; provider reconciliation is required before any manual retry.
+- No load test, deployed Lighthouse run, inbox placement test, or production-scale verification was performed.
+
