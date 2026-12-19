@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
-import type { SendMailOptions } from 'nodemailer';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '@/app/api/leads/route';
 import ReportImage, { size } from '@/app/report/[slug]/opengraph-image';
@@ -12,18 +11,9 @@ import { getCatalog } from '@/lib/catalog';
 import { ENGINE_VERSION, optimizeWorkloads } from '@/lib/engine';
 import type { WorkloadLine } from '@/lib/validation/contracts';
 
-const { jobs, sendMail, createTransport } = vi.hoisted(() => {
-  const jobs: Array<() => Promise<void>> = [];
-  const sendMail = vi.fn<(message: SendMailOptions) => Promise<{
-    accepted: string[];
-    rejected: string[];
-    messageId: string;
-  }>>();
-  return { jobs, sendMail, createTransport: vi.fn(() => ({ sendMail })) };
-});
+const jobs = vi.hoisted(() => [] as Array<() => Promise<void>>);
 vi.mock('server-only', () => ({}));
 vi.mock('next/server', () => ({ after: (job: () => Promise<void>) => jobs.push(job) }));
-vi.mock('nodemailer', () => ({ default: { createTransport } }));
 vi.mock('@/lib/db/client', () => ({ getDatabase: vi.fn(), getLeadDatabase: vi.fn() }));
 
 const postgres = new PGlite();
@@ -46,6 +36,8 @@ const optimized = optimizeWorkloads([workload]);
 if (!optimized.ok) throw new Error('Could not price the fixture report.');
 const reportResult = optimized.value.result;
 const redis = vi.fn<typeof fetch>();
+const sendEmail = vi.fn<typeof fetch>();
+const providerId = '49a3999c-0ce1-4ea6-ab68-afcd6dc2e794';
 const nativeFetch = globalThis.fetch;
 
 function submit(body: unknown = input) {
@@ -94,17 +86,21 @@ beforeEach(async () => {
   vi.stubEnv('REPORT_RATE_LIMIT_SECRET', 'test-key-with-at-least-32-bytes-long');
   vi.stubEnv('REPORT_CLIENT_IP_HEADER', '');
   vi.stubEnv('APP_URL', 'https://tracktoken.example');
-  vi.stubEnv('GMAIL_SMTP_USER', 'sender@example.com');
-  vi.stubEnv('GMAIL_SMTP_APP_PASSWORD', 'abcd efgh ijkl mnop');
-  redis.mockReset().mockImplementation(async () => Response.json({ result: [1, 3_600_000] }));
+  vi.stubEnv('EMAIL_FROM', 'sender@example.com');
+  vi.stubEnv('RESEND_API_KEY', 're_test_key');
+  redis.mockReset().mockImplementation(async (_url, request) => {
+    const key = JSON.parse(String(request?.body))[3];
+    return Response.json({ result: key === 'email:resend:attempts' ? 1 : [1, 3_600_000] });
+  });
   vi.stubGlobal('fetch', ((input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.hostname === 'redis.example') return redis(input, init);
+    if (url.href === 'https://api.resend.com/emails') return sendEmail(input, init);
     // Satori loads its bundled layout engine from an embedded WASM data URL.
     if (url.protocol === 'data:') return nativeFetch(input, init);
     throw new Error('Unexpected outbound request in lead and sharing tests.');
   }) satisfies typeof fetch);
-  sendMail.mockReset().mockResolvedValue({ accepted: [email], rejected: [], messageId: '<test@example.com>' });
+  sendEmail.mockReset().mockImplementation(async () => Response.json({ id: providerId }));
 });
 
 afterEach(() => {
@@ -119,7 +115,7 @@ afterAll(() => postgres.close());
 describe('private lead capture and report delivery', () => {
   it('saves consent and normalized contact once across concurrent submissions and sends one email', async () => {
     const responses = await Promise.all(Array.from({ length: 8 }, () => submit()));
-    expect(sendMail).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
     for (const response of responses) {
       expect(response.status).toBe(202);
       expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -133,18 +129,18 @@ describe('private lead capture and report delivery', () => {
     });
 
     await deliverJobs();
-    expect(sendMail).toHaveBeenCalledTimes(1);
-    expect(createTransport).toHaveBeenCalledWith(expect.objectContaining({
-      host: 'smtp.gmail.com', port: 465, secure: true, tls: { rejectUnauthorized: true },
-      auth: { user: 'sender@example.com', pass: 'abcdefghijklmnop' },
-      disableUrlAccess: true, disableFileAccess: true,
-    }));
-    const [message] = sendMail.mock.calls[0];
-    expect(message).toMatchObject({
-      to: { name: '', address: email },
-      from: { name: 'TrackToken', address: 'sender@example.com' },
-      text: expect.stringContaining('https://tracktoken.example/report/' + slug),
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const [url, request] = sendEmail.mock.calls[0];
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(request).toMatchObject({
+      method: 'POST', redirect: 'error', cache: 'no-store',
+      headers: { Authorization: 'Bearer re_test_key', 'Idempotency-Key': 'report-email/' + saved.id },
       signal: expect.any(AbortSignal),
+    });
+    const message = JSON.parse(String(request?.body));
+    expect(message).toEqual({
+      from: 'TrackToken <sender@example.com>', to: [email], subject: 'Your TrackToken report',
+      text: expect.stringContaining('https://tracktoken.example/report/' + slug),
     });
     expect(message.text).not.toMatch(/untrusted\.example|request-origin\.example|External company/);
     expect(JSON.stringify(redis.mock.calls)).not.toContain(email);
@@ -152,11 +148,11 @@ describe('private lead capture and report delivery', () => {
     const replay = await submit({ ...input, email, company: 'Overwrite attempt' });
     expect(replay.status).toBe(202);
     await deliverJobs();
-    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
     const [settled] = await db.select().from(leads);
     expect(settled).toMatchObject({
       id: saved.id, consentAt: saved.consentAt, company: saved.company,
-      emailStatus: 'accepted', emailProviderId: '<test@example.com>',
+      emailStatus: 'accepted', emailProviderId: providerId,
     });
   });
 
@@ -189,12 +185,14 @@ describe('private lead capture and report delivery', () => {
   });
 
   it.each([
-    ['rejection', { code: 'EENVELOPE', responseCode: 550 }, 'failed'],
-    ['timeout', { code: 'EABORT' }, 'unknown'],
-    ['lost connection', { code: 'ECONNECTION' }, 'unknown'],
-  ])('retains the lead on SMTP %s and never resends on replay', async (_, failure, status) => {
+    ['rejection', 403, 'validation_error', 'failed'],
+    ['server error', 503, 'service_unavailable', 'unknown'],
+    ['idempotency conflict', 409, 'concurrent_idempotent_requests', 'unknown'],
+    ['malformed success', 200, 'unexpected', 'unknown'],
+    ['unrecognized rate response', 429, 'unexpected', 'unknown'],
+  ])('retains the lead on Resend %s and never resends on replay', async (_, httpStatus, name, status) => {
     const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    sendMail.mockRejectedValueOnce(Object.assign(new Error('secret SMTP details for ' + email), failure));
+    sendEmail.mockResolvedValueOnce(Response.json({ name, message: 'Private provider detail for ' + email }, { status: httpStatus }));
     const initial = await submit();
     const acknowledgment = await initial.json();
     await deliverJobs();
@@ -204,32 +202,91 @@ describe('private lead capture and report delivery', () => {
     expect(replay.status).toBe(initial.status);
     expect(await replay.json()).toEqual(acknowledgment);
     await deliverJobs();
-    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(log.mock.calls).toEqual([[{
       operation: 'lead.email', status, requestId: initial.headers.get('X-Request-Id'),
     }]]);
   });
 
+  it.each(['TimeoutError', 'AbortError', 'TypeError'])('keeps a %s outcome unknown and reserves quota without replaying', async name => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    sendEmail.mockRejectedValueOnce(new DOMException('Private provider detail', name));
+    expect((await submit()).status).toBe(202);
+    await deliverJobs();
+    expect((await db.select().from(leads))[0].emailStatus).toBe('unknown');
+    await submit();
+    await deliverJobs();
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(redis.mock.calls.filter(([, request]) => JSON.parse(String(request?.body))[3] === 'email:resend:attempts')).toHaveLength(1);
+  });
+
+  it.each(['daily_quota_exceeded', 'monthly_quota_exceeded', 'rate_limit_exceeded'])(
+    'keeps a documented Resend %s rejection pending and reuses the delivery key', async name => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      sendEmail.mockResolvedValueOnce(Response.json({ name }, { status: 429 }));
+      const response = await submit();
+      await deliverJobs();
+      expect((await db.select().from(leads))[0].emailStatus).toBe('pending');
+      const replay = await submit();
+      expect(await replay.json()).toEqual(await response.json());
+      await deliverJobs();
+      expect(sendEmail).toHaveBeenCalledTimes(2);
+      expect(sendEmail.mock.calls[1][1]?.headers).toEqual(sendEmail.mock.calls[0][1]?.headers);
+      expect((await db.select().from(leads))[0].emailProviderId).toBe(providerId);
+    },
+  );
+
   it('keeps mail pending while credentials are absent or the recipient limit is reached', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.stubEnv('GMAIL_SMTP_APP_PASSWORD', '');
+    vi.stubEnv('RESEND_API_KEY', '');
     expect((await submit()).status).toBe(202);
     await deliverJobs();
-    expect(sendMail).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
     expect((await db.select().from(leads))[0].emailStatus).toBe('pending');
 
-    vi.stubEnv('GMAIL_SMTP_APP_PASSWORD', 'abcdefghijklmnop');
+    vi.stubEnv('RESEND_API_KEY', 're_test_key');
     await submit();
     redis.mockResolvedValueOnce(Response.json({ result: [4, 1_500] }));
     await deliverJobs();
-    expect(sendMail).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
     expect((await db.select().from(leads))[0].emailStatus).toBe('pending');
 
     await submit();
     await deliverJobs();
-    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
     expect((await db.select().from(leads))[0].emailStatus).toBe('accepted');
+  });
+
+  it('preserves lead capture and defers delivery when the app quota denies a send or Redis fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect((await submit()).status).toBe(202);
+    redis.mockResolvedValueOnce(Response.json({ result: [1, 3_600_000] }))
+      .mockResolvedValueOnce(Response.json({ result: 0 }));
+    await deliverJobs();
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect((await db.select().from(leads))[0].emailStatus).toBe('pending');
+
+    await submit();
+    redis.mockResolvedValueOnce(Response.json({ result: [1, 3_600_000] }))
+      .mockRejectedValueOnce(new Error('Redis unavailable'));
+    await deliverJobs();
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect((await db.select().from(leads))[0].emailStatus).toBe('pending');
+
+    await submit();
+    await deliverJobs();
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves delivery IDs stored by earlier versions without sending again', async () => {
+    await submit();
+    jobs.length = 0;
+    await db.update(leads).set({ emailStatus: 'accepted', emailProviderId: '<legacy@example.com>' });
+    await submit();
+    await deliverJobs();
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect((await db.select().from(leads))[0].emailProviderId).toBe('<legacy@example.com>');
   });
 
   it('sanitizes persistence failures and schedules no email when lead capture fails', async () => {
@@ -249,9 +306,9 @@ describe('private lead capture and report delivery', () => {
 
   it('keeps the sending claim after an accepted email whose status write failed', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    sendMail.mockImplementationOnce(async () => {
+    sendEmail.mockImplementationOnce(async () => {
       await postgres.exec('ALTER TABLE leads RENAME TO unavailable_leads');
-      return { accepted: [email], rejected: [], messageId: '<test@example.com>' };
+      return Response.json({ id: providerId });
     });
     await submit();
     try {
@@ -262,7 +319,7 @@ describe('private lead capture and report delivery', () => {
     expect((await db.select().from(leads))[0].emailStatus).toBe('sending');
     await submit();
     await deliverJobs();
-    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
   it('captures and delivers with the documented lead role privileges', async () => {

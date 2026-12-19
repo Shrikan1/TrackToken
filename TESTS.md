@@ -130,6 +130,8 @@ The intake review passed all 252 tests across 14 files, including 14 intake case
 
 ## Leads and sharing integration
 
-`tests/integration/leads-and-sharing.test.ts` exercises the lead route and report image generator against PostgreSQL via PGlite. It simulates Redis and SMTP, waits for the scheduled delivery callbacks, and renders real PNGs. The suite covers consent, deduplication under concurrent submissions, lead and recipient limits, confirmed SMTP failure and ambiguous delivery, job recovery before sending, private-field isolation, and report-specific previews.
+`tests/integration/leads-and-sharing.test.ts` exercises the lead route and report image generator against PostgreSQL via PGlite. It simulates Redis and the Resend HTTP endpoint, waits for scheduled delivery callbacks, and renders real PNGs. The suite covers consent, concurrent deduplication, idempotency keys, provider quota responses, ambiguous delivery, private fields, and report-specific previews.
 
-The lead and sharing review passed all 268 tests across 15 files, including 16 new cases. The production HTTP smoke check verified Open Graph and Twitter/X image URLs and the image endpoint's 404 response. Live Gmail delivery was unverified.
+`tests/integration/email-quota.test.ts` executes the production Lua script using Redis command fixtures. It checks concurrent admission against the one-second, UTC-day and rolling 31-day limits, including midnight and reservation expiration. Live Resend delivery is unverified.
+
+The Resend migration passed all 281 tests across 16 files, including 29 lead, sharing, and email quota cases.

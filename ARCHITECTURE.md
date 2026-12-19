@@ -24,7 +24,7 @@ flowchart TD
     A --> R
     A --> D[Lead and email service]
     D --> P
-    D --> M[Gmail SMTP via Nodemailer]
+    D --> M[Resend Email API]
     P --> V[Public-safe report and OG image]
     V --> U
 ```
@@ -37,7 +37,7 @@ flowchart TD
 - Zod: validate untrusted input and LLM output at server boundaries; share schemas with UI where appropriate.
 - Neon PostgreSQL and Drizzle: durable reports and leads, explicit migrations and typed queries. Pricing is maintained as reviewed, version-controlled data instead of editable database tables for the MVP.
 - Upstash Redis: distributed atomic request limits and budget reservations across server instances. Fail closed on AI endpoint if the limiter is unavailable.
-- Gmail SMTP via Nodemailer: transactional report delivery over implicit TLS on port 465. Use a dedicated sending account with 2-Step Verification and a server-side App Password. The host must allow outbound SMTP. [Gmail setup](https://nodemailer.com/guides/using-gmail)
+- Resend Email API: transactional report delivery over HTTPS using a server-only, sending-only API key and a verified sender domain. [Resend Email API](https://resend.com/docs/api-reference/emails/send-email)
 - Vitest, Playwright and GitHub Actions: independent engine tests, schema tests and key end-to-end flows. CI runs lint, type-check and tests on pushes to main.
 - Vercel: managed Next.js hosting. Validate runtime limits, quotas and account access before deployment.
 - AI provider adapter: Gemini 3.5 Flash-Lite uses the Interactions API's standard tier for one stateless structured-output call. The calculation catalog and the intake provider have independent configuration. [Intake prompt and verification](PROMPTS.md)
@@ -78,9 +78,11 @@ The report repository uses Drizzle over Neon HTTP. PostgreSQL's unique constrain
 
 ### Report email and previews
 
-The lead endpoint returns `202` with the public report path for every valid saved submission, including duplicates. A Next.js `after` callback performs delivery without revealing SMTP timing or prior delivery state in the response. It claims `pending` as `sending` in one conditional update before contacting Gmail. Concurrent callbacks can claim the row once. Recipient limits are keyed by a hash of the normalized address, separately from the per-IP submission limit. [Next.js `after` lifecycle](https://nextjs.org/docs/app/api-reference/functions/after)
+The lead endpoint returns `202` with the public report path for every valid saved submission, including duplicates. A Next.js `after` callback performs delivery without revealing provider timing or prior delivery state in the response. It claims `pending` as `sending` in one conditional update before contacting Resend. Concurrent callbacks can claim the row once. Recipient limits are keyed by a hash of the normalized address, separately from the per-IP submission limit. The Resend idempotency key is derived from the private lead ID. [Next.js `after` lifecycle](https://nextjs.org/docs/app/api-reference/functions/after) · [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys)
 
-SMTP acceptance records `accepted` and the message ID. Rejections record `failed`. Ambiguous results record `unknown`. A process interruption or database write failure after claiming leaves a fenced `sending` row. Requests can resume pending work after a pre-send outage or rate limit. Retrying a failed, unknown or stranded send requires operator reconciliation first. SMTP acceptance confirms the provider accepted the message for delivery.
+Redis atomically reserves one slot per outbound attempt across app instances. The app allows 100 attempts per UTC calendar day, 3,000 per rolling 31 days, and ten per rolling second. Failed and ambiguous attempts keep their slots until the window expires. Use one shared Redis database for all instances on the same Resend team. Resend also enforces team-wide limits that include other senders and inbound messages. [Resend pricing](https://resend.com/pricing) · [Usage limits](https://resend.com/docs/api-reference/rate-limit)
+
+Resend acceptance records `accepted` and the provider email ID. A definite rejection records `failed`. A documented Resend quota or rate rejection leaves delivery `pending` for a later submission. Timeouts, server errors, and idempotency conflicts record `unknown`. A process interruption or database write failure after claiming leaves a fenced `sending` row. Reconcile the provider outcome before releasing an ambiguous or stranded claim. Resend retains idempotency keys for 24 hours. [Resend errors](https://resend.com/docs/api-reference/errors) · [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys)
 
 The user receives the canonical report link built from the configured `APP_URL`. The report page serves a summary and declares a large Twitter/X card. Next.js generates a 1200 × 630 PNG from the stored monthly and annual technical savings. The image and page read the same public snapshot. Image responses disable caching and indexing.
 

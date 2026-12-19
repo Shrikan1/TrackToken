@@ -96,7 +96,7 @@ The fingerprint is computed from the normalized workloads, schema version, engin
 
 POST returns only the public slug. GET selects the public columns and validates the strict v1 contract, including matching workload and result line IDs. Unexpected nested fields and unknown versions fail the read with a generic 503. Requests and errors carry a server-issued `X-Request-Id`. Both report endpoints send `no-store` and `noindex, nofollow` headers.
 
-The server stores the normalized address and a database-generated consent timestamp. Only `save_report` enables a report email. Every valid saved request receives the same acknowledgment for that report path. The acknowledgment confirms capture and leaves SMTP delivery state private. A conditional database update claims delivery before the Gmail call. A later submission may pick up a pending row. SMTP failures and ambiguous sends require review before requeueing. Call and price-alert intents record interest separately. [Delivery state and configuration](../ARCHITECTURE.md#report-email-and-previews)
+The server stores the normalized address and a database-generated consent timestamp. Only `save_report` enables a report email. Every valid saved request receives the same acknowledgment for that report path. The acknowledgment confirms capture and leaves delivery state private. A conditional database update claims delivery before the Resend call. A later submission may pick up a pending row. Definite delivery failures and ambiguous sends require review before requeueing. Call and price-alert intents record interest separately. [Delivery state and configuration](../ARCHITECTURE.md#report-email-and-previews)
 
 ## 6. Redis rate limits and spending ledger
 
@@ -104,7 +104,8 @@ The server stores the normalized address and a database-generated consent timest
 |---|---|
 | `rl:intake:{digest}` | intake counter with a one-hour expiry from the first attempt |
 | `rl:lead:{digest}` | up to five lead submissions per trusted IP or shared quota per hour |
-| `rl:lead-email:{digest}` | up to three SMTP attempts per normalized address per hour |
+| `rl:lead-email:{digest}` | up to three report-email attempts per normalized address per hour |
+| `email:resend:attempts` | shared quota of 100 attempts per UTC day, 3,000 per rolling 31 days, and ten per rolling second |
 | `rl:report:{digest}` | report creation counter with a 60-second expiry from the first attempt |
 | `ai:budget:v1` | UTC day, settled spend, outstanding amount, and per-request pending fields |
 

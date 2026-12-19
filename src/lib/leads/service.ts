@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { getLeadDatabase } from '../db/client';
+import { reserveEmailQuota } from '../security/email-quota';
 import { enforceReportEmailLimit } from '../security/rate-limit';
 import { prepareReportEmail } from './mailer';
 import { claimReportEmail, recordReportEmail } from './repository';
@@ -14,8 +15,10 @@ export async function deliverReportEmail(
     const leadId = await claimReportEmail(getLeadDatabase(), reportId, email);
     if (!leadId) return;
 
-    const allowed = await enforceReportEmailLimit(email).then(() => true, () => false);
-    const delivery = allowed ? await send(email) : { status: 'pending' as const };
+    const allowed = await enforceReportEmailLimit(email)
+      .then(() => reserveEmailQuota(requestId))
+      .catch(() => false);
+    const delivery = allowed ? await send(email, leadId) : { status: 'pending' as const };
     await recordReportEmail(getLeadDatabase(), leadId, delivery);
     if (delivery.status !== 'accepted') {
       console.warn({ operation: 'lead.email', status: delivery.status, requestId });

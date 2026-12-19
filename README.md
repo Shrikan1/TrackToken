@@ -39,7 +39,9 @@ GRANT SELECT, INSERT ON public.leads TO tracktoken_leads;
 GRANT UPDATE (email_status, email_provider_id, updated_at) ON public.leads TO tracktoken_leads;
 ```
 
-Set `GMAIL_SMTP_USER` to the sending Gmail or Google Workspace mailbox and `GMAIL_SMTP_APP_PASSWORD` to its dedicated App Password. Gmail requires 2-Step Verification for App Passwords. The runtime needs outbound access to `smtp.gmail.com:465`. Set `APP_URL` to the public HTTPS origin, such as `https://tracktoken.example`. Development supports loopback HTTP. [Google App Password setup](https://support.google.com/accounts/answer/185833) · [Nodemailer Gmail configuration](https://nodemailer.com/guides/using-gmail)
+Set `RESEND_API_KEY` to a sending-only Resend API key and `EMAIL_FROM` to a bare address on its verified sender domain. Keep the key in server-only configuration. Leave open and click tracking disabled for report mail. Set `APP_URL` to the public HTTPS origin, such as `https://tracktoken.example`. Development supports loopback HTTP. [Resend sending setup](https://resend.com/docs/send-with-nextjs) · [Resend tracking settings](https://resend.com/blog/introducing-custom-tracking-domain)
+
+Use Resend's Free plan for this integration. All app instances sharing the same Resend team should use the same Redis database. The app admits up to 100 attempts per UTC day, 3,000 per rolling 31 days, and ten per rolling second. Resend enforces the team's actual quotas across sends and receives. When a quota blocks delivery, the lead and report link remain available. A later submission can resume pending delivery. [Free plan](https://resend.com/pricing) · [Usage limits](https://resend.com/docs/api-reference/rate-limit)
 
 `POST /api/leads` accepts `reportSlug`, `email`, `intent`, and `consent: true`. The contact may add `company`, `role`, and `spendBand`. A valid submission returns `202 { "data": { "status": "received", "reportPath": "/report/…" } }`. For `save_report`, email delivery is attempted after the response. The other intents are `request_call` and `price_alert`. The response confirms the lead was saved, and the report path remains available if delivery fails.
 
@@ -61,4 +63,4 @@ Send `POST /api/intake` a JSON body such as `{"description":"We use GPT-6.2 Sol 
 
 ## Verify
 
-Run `npm run lint`, `npm run type-check`, `npm test`, and `npm run build`. Report and lead integration tests use in-memory PostgreSQL. Intake tests execute the budget scripts in a Lua interpreter. The suites simulate SMTP, Gemini, and Redis responses. See [TESTS.md](TESTS.md) for coverage.
+Run `npm run lint`, `npm run type-check`, `npm test`, and `npm run build`. Report and lead integration tests use in-memory PostgreSQL. Intake and email quota tests execute the Redis scripts in a Lua interpreter. The suites simulate Resend, Gemini, and Redis responses. See [TESTS.md](TESTS.md) for coverage.
