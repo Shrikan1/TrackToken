@@ -1,8 +1,8 @@
 # TrackToken — Data design and API contracts
 
-Version 0.2 · report persistence and API contracts
+Version 0.3 · report persistence and intake API contracts
 
-Report persistence and the report routes are implemented. Intake, lead delivery, and the browser workflow described here remain planned.
+Report persistence, the report routes, and AI intake are implemented. Lead delivery and the browser workflow remain planned.
 
 ## 1. Persistence boundaries
 
@@ -84,7 +84,7 @@ Use `{ data: ... }` on success and `{ error: { code, message } }` for recoverabl
 | Method/path | Input | Success | Typical failures |
 |---|---|---|---|
 | GET /api/models | none | 200 catalog/version | 503 unavailable |
-| POST /api/intake | IntakeRequest | 200 validated draft and generated line IDs | 400 invalid, 429 rate/budget limit, 503 provider/validation failure, 504 timeout; all permit manual entry |
+| POST /api/intake | IntakeRequest | 200 validated draft and generated line IDs | 400 invalid, 408 body timeout, 413 oversized, 415 unsupported media, 429 rate or budget limit, 503 unavailable or invalid draft, 504 provider timeout |
 | POST /api/reports | CreateReportRequest | 201 new public slug or 200 replay | 400 invalid, 408 body timeout, 409 stale catalog, 413 oversized, 415 unsupported media, 429 rate limit, 503 service unavailable |
 | GET /api/reports/[slug] | valid slug | 200 PublicReport | 404 missing or malformed slug, 503 unavailable or unreadable snapshot |
 | POST /api/leads | CreateLeadRequest | 201 saved/accepted or 200 existing, with truthful email status | 400 invalid, 404 report missing, 429 limit, 503 persistence failure |
@@ -98,18 +98,17 @@ POST returns only the public slug. GET selects the public columns and validates 
 
 Email: reserve delivery state atomically (`pending` -> `sending`) before sending; use a stable provider idempotency key where supported. Keep saved lead if email fails. `accepted` means email service accepted the request, not confirmed delivery. On ambiguous timeout use `unknown` and reconcile; do not blindly retry. Track explicit retry policy and update timestamp from server. Do not expose whether another visitor has already submitted a lead for the same email. Store separate intent for call request and price-alert interest; do not promise an actual call or automated alerts when the feature is only a signup.
 
-## 6. Redis rate limits and proposed budget keys
+## 6. Redis rate limits and spending ledger
 
 | Key | Purpose |
 |---|---|
-| `rl:intake:{ipHash}:{window}` | intake IP limit |
+| `rl:intake:{digest}` | intake counter with a one-hour expiry from the first attempt |
 | `rl:lead:{ipHash}:{window}` | lead IP limit |
 | `rl:report:{digest}` | report creation counter with a 60-second expiry from the first attempt |
-| `ai:budget:{utcDay}` | atomic daily committed + reserved cost |
-| `ai:reservation:{utcDay}:{requestId}` | idempotent reservation/reconciliation |
+| `ai:budget:v1` | UTC day, settled spend, outstanding amount, and per-request pending fields |
 
-Report creation uses an atomic Redis script to increment the counter and set its initial expiry. Up to 20 attempts are allowed in a window. The key uses a keyed hash of a trusted proxy IP or a shared identity when no proxy header is configured. Redis failures return 503. Future budget reservations need atomic reservation and reconciliation, integer microdollars or finer units with upward rounding, and a bound on billable tokens and fixed costs. Keep unresolved reservations charged and account for midnight and in-flight requests.
+Both limits use an atomic Redis script to increment the counter and set its initial expiry. The key uses a keyed hash of a trusted proxy IP or a shared identity when no proxy header is configured. The spending ledger uses Redis server time, accrues nanodollars, and preserves pending holds at UTC midnight. An unavailable store returns 503. [Billing assumptions and intake schemas](../PROMPTS.md)
 
 ## 7. Integration and test checklist
 
-The automated report suite runs both SQL migrations in PostgreSQL via PGlite, exercises duplicate creation, validation, database errors, and public reads, and simulates the Redis REST responses. Apply the migrations to a disposable Neon branch and verify the deployed role and Redis configuration before release. Intake and lead delivery require their own integration checks.
+The automated report suite runs both SQL migrations in PostgreSQL via PGlite and simulates the Redis REST responses. The intake suite runs the Lua accounting scripts against a Redis command fixture, simulates provider responses, and exercises concurrent admission and rollover. [Verification](../TESTS.md)

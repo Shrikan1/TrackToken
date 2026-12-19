@@ -122,6 +122,12 @@ The unified optimizer review passed all 220 tests across 12 files, including 150
 
 The report API review passed all 238 tests across 13 files, including 18 integration cases, along with type-checking, lint, and the production build.
 
+## AI intake integration
+
+`tests/integration/intake.test.ts` exercises the route with simulated Gemini responses and executes the production Lua scripts in an embedded Lua runtime with Redis command fixtures. The suite covers grounded and unknown values, malformed drafts, unsupported models, provider failure and timeout, redaction, incomplete usage, reconciliation failure, per-IP rate limiting, concurrent admission at the $5 cap, and the UTC rollover. It needs no live credentials.
+
+The intake review passed all 252 tests across 14 files, including 14 intake cases, along with type-checking, lint, and the production build.
+
 ## Remaining to add in future milestones
 
-- AI intake and lead delivery integration
+- Lead delivery integration

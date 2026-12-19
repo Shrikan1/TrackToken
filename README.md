@@ -8,8 +8,8 @@ Use Node.js 22 and run `npm ci`. Copy `.env.example` to `.env.local` for the rep
 
 - `DATABASE_URL` is the Neon PostgreSQL connection URL for the app role. Include `sslmode=require` from the Neon connection settings. [Neon connection guide](https://neon.com/docs/serverless/serverless-driver)
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` point to the Redis database for this environment. [Upstash REST configuration](https://upstash.com/docs/redis/features/restapi)
-- `REPORT_RATE_LIMIT_SECRET` is a random secret of at least 32 bytes. For example, generate one with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
-- Set `REPORT_CLIENT_IP_HEADER` only when the ingress overwrites that header with one validated client IP and all traffic arrives through that ingress. An empty setting shares one quota across clients. When configured, a missing or invalid address makes report creation return 503.
+- `REPORT_RATE_LIMIT_SECRET` keys the report and intake IP counters. Generate a random secret of at least 32 bytes with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
+- Set `REPORT_CLIENT_IP_HEADER` only when the ingress overwrites that header with one validated client IP and all traffic arrives through that ingress. An empty setting gives each endpoint one shared quota. When configured, a missing or invalid address returns 503 on the rate-limited routes.
 
 Use `psql` and an administrative connection to the intended Neon branch to apply the tracked migrations in order. The example assumes the administrative URL is available in your shell as `DATABASE_MIGRATION_URL`.
 
@@ -28,6 +28,20 @@ Get the current catalog and model IDs from `GET /api/models`. Send `POST /api/re
 
 Both endpoints include `X-Request-Id`, `Cache-Control: no-store`, and `X-Robots-Tag: noindex, nofollow`. Errors use `{ "error": { "code": "…", "message": "…" } }`. Creation limits requests to 16 KiB and 20 attempts per 60-second Redis window per trusted client IP or shared quota. A 429 response includes `Retry-After` in seconds.
 
+## Optional AI intake
+
+Set `GEMINI_API_KEY` to a dedicated Gemini Developer API key. The default and only approved intake model is `gemini-3.5-flash-lite`. `AI_DAILY_BUDGET_USD` defaults to 5 and accepts a lower decimal amount. Use the same durable Upstash database with eviction disabled for all instances spending from the production intake project.
+
+Initialize the ledger once in the intended Upstash Redis console before enabling intake on a fresh deployment. The command creates the ledger only when absent.
+
+```text
+EVAL "if redis.call('EXISTS', KEYS[1]) == 0 then return redis.call('HSET', KEYS[1], 'day', 0, 'spent', 0, 'pending', 0) end return 0" 1 ai:budget:v1
+```
+
+If an existing deployment loses the ledger, restore its accounting state before resuming intake. Unresolved holds survive UTC rollover until billing can be reconciled. Keep the ledger out of cache flush and expiration jobs.
+
+Send `POST /api/intake` a JSON body such as `{"description":"We use GPT-6.2 Sol for chat, 10,000 requests per month."}`. The response contains the catalog version and editable workload lines with IDs and field origins. An intake error includes manual-entry guidance. Intake allows five attempts per hour per trusted IP or shared quota. The global budget applies across clients and instances. See [PROMPTS.md](PROMPTS.md) for the prompt, schemas, and provider pricing.
+
 ## Verify
 
-Run `npm run lint`, `npm run type-check`, `npm test`, and `npm run build`. Integration tests run both SQL migrations against an in-memory PostgreSQL database and exercise the report handlers without external credentials. See [TESTS.md](TESTS.md) for coverage.
+Run `npm run lint`, `npm run type-check`, `npm test`, and `npm run build`. Report integration tests use in-memory PostgreSQL. Intake tests run the budget scripts in a Lua interpreter with a Redis command fixture and simulate Gemini responses. See [TESTS.md](TESTS.md) for coverage.

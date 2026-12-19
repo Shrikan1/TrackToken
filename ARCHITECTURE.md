@@ -40,7 +40,7 @@ flowchart TD
 - Resend: transactional report delivery; configure and verify a sender domain before relying on delivery to arbitrary recipients.
 - Vitest, Playwright and GitHub Actions: independent engine tests, schema tests and key end-to-end flows. CI runs lint, type-check and tests on pushes to main.
 - Vercel: managed Next.js hosting. Validate runtime limits, quotas and account access before deployment.
-- AI provider adapter: initially evaluate a low-cost Gemini Flash-class model with structured output. The specific model, billing tier and limits remain pending a live spike. Only one active intake provider is necessary for MVP; catalog support does not require API credentials from all six providers.
+- AI provider adapter: Gemini 3.5 Flash-Lite uses the Interactions API's standard tier for one stateless structured-output call. The calculation catalog and the intake provider have independent configuration. [Intake prompt and verification](PROMPTS.md)
 
 ## 3. Data flow
 
@@ -126,9 +126,9 @@ This is a preliminary mechanics review, not the final verified rate catalog or b
 
 ## 8. Keeping LLM cost and latency bounded
 
-Use a dedicated restricted key, no public exposure, a fixed model and bounded input/output. Suggested starting limits: 4,000 characters per description, 10 workload lines, 10 seconds timeout and 5 requests/IP/hour; tune after observing actual behavior. Enforce byte/token limits and count full system prompt, schema, reasoning/output bounds and provider overhead for budget reservation. Disable automatic retries or reserve independently for every billed attempt. Disable AI until a defensible worst-case price is verified.
+Intake uses a dedicated server-side key and a fixed model. It accepts up to 4,000 characters per description and 10 workload lines. The distributed rate limit is 5 requests per trusted IP per hour, with a shared quota where no trusted IP is configured. The provider call has a 10-second deadline and a hard output limit covering visible and thinking tokens. Reservation uses the model's input ceiling, which covers prompt and schema overhead. The call has no automatic retries.
 
-Reserve worst-case cost atomically before any call against a global daily USD budget (maximum $5; use a safety margin if needed), with a documented UTC day boundary. Use integer monetary units rounded upward. Reconcile against actual usage when known; retain worst-case reservation for ambiguous timeouts or failures until billing is resolved. Never release a reservation merely because a client disconnects or a request times out. Handle concurrent requests and day-boundary requests conservatively. Use a provider-side hard spending cap if one is available, but do not mistake a soft billing alert for a hard cap. Fail closed when budget accounting is unavailable. Manual calculation remains available. Apply separate lead/report rate limits, and never send a transactional email without validated user intent.
+Before any call, Redis atomically reserves the maximum exposure against the global $5 UTC daily cap. A durable hash stores integer nanodollar spend and pending reservations. Unresolved amounts carry into the next day and continue counting against admission. Complete provider usage settles a reservation once. If accounting is unavailable, intake returns a manual-entry fallback. The report API remains independent of the AI ledger. [Intake setup](README.md)
 
 ## 9. Scaling to 10,000 reports/day
 
