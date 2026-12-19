@@ -11,6 +11,14 @@ const errors = {
   RATE_LIMITED: { status: 429, message: 'Too many report requests. Try again later.' },
   RATE_LIMIT_UNAVAILABLE: { status: 503, message: 'Report creation is temporarily unavailable.' },
   REPORT_UNAVAILABLE: { status: 503, message: 'The report service is temporarily unavailable.' },
+  INVALID_INTAKE: { status: 400, message: 'Submit a workload description between 1 and 4,000 characters.' },
+  INTAKE_RATE_LIMITED: { status: 429, message: 'Too many intake requests. Try again later.' },
+  INTAKE_RATE_LIMIT_UNAVAILABLE: { status: 503, message: 'The intake request limit is temporarily unavailable.' },
+  INTAKE_BUDGET_EXHAUSTED: { status: 429, message: 'The daily AI budget has been reached.' },
+  INTAKE_BUDGET_UNAVAILABLE: { status: 503, message: 'AI budget checks are temporarily unavailable.' },
+  INTAKE_UNAVAILABLE: { status: 503, message: 'AI intake is temporarily unavailable.' },
+  INTAKE_INVALID_DRAFT: { status: 503, message: 'AI intake could not produce a valid draft.' },
+  INTAKE_TIMEOUT: { status: 504, message: 'AI intake took too long to respond.' },
 } as const;
 
 export class ApiError extends Error {
@@ -19,9 +27,9 @@ export class ApiError extends Error {
   }
 }
 
-export async function reportResponse<T>(
-  operation: 'create' | 'read',
-  run: () => Promise<{ data: T; status: number }>,
+export async function apiResponse<T>(
+  operation: 'create' | 'read' | 'intake',
+  run: (requestId: string) => Promise<{ data: T; status: number }>,
 ): Promise<Response> {
   const requestId = randomUUID();
   const headers = new Headers({
@@ -31,13 +39,15 @@ export async function reportResponse<T>(
   });
 
   try {
-    const { data, status } = await run();
+    const { data, status } = await run(requestId);
     return Response.json({ data }, { status, headers });
   } catch (error) {
-    const { code, retryAfter } = error instanceof ApiError ? error : new ApiError('REPORT_UNAVAILABLE');
+    const fallback = operation === 'intake' ? 'INTAKE_UNAVAILABLE' : 'REPORT_UNAVAILABLE';
+    const { code, retryAfter } = error instanceof ApiError ? error : new ApiError(fallback);
     const { status, message } = errors[code];
     if (status >= 500) console.error({ operation, code, requestId });
     if (retryAfter !== undefined) headers.set('Retry-After', String(retryAfter));
-    return Response.json({ error: { code, message } }, { status, headers });
+    const guidance = operation === 'intake' ? ' You can enter your workloads manually.' : '';
+    return Response.json({ error: { code, message: message + guidance } }, { status, headers });
   }
 }
