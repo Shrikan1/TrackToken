@@ -1,6 +1,6 @@
 # TrackToken — UI/UX design specification
 
-Status: v0.1 proposed design, 2026-12-18. This is a design plan, not an implemented or accessibility-tested interface. Source of requirements: Web Development Intern Assignment, pages 2–4, 7, and TrackToken-SRS.md v0.1. Product name and visual identity are working choices; trademark/domain availability has not been verified.
+Milestone 10 implements the shared shell, tokens, landing page, and calculator entry. The calculator editor and detailed report interfaces below describe future work. Local browser checks are recorded in [TESTS.md](../TESTS.md). The design derives from the Web Development Intern Assignment, pages 2–4 and 7, and TrackToken-SRS.md v0.1.
 
 ## Product and design goals
 

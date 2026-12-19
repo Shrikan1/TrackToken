@@ -1,0 +1,253 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --color-background: #ffffff;
+  --color-canvas: #f8fafc;
+  --color-foreground: #101f32;
+  --color-secondary-foreground: #475569;
+  --color-secondary: #eff3f7;
+  --color-primary: #101f32;
+  --color-primary-hover: #263a52;
+  --color-primary-foreground: #ffffff;
+  --color-accent: #087f5b;
+  --color-accent-soft: #edf7f3;
+  --color-muted: #eff3f7;
+  --color-border: #dce3ea;
+  --color-input: #64748b;
+  --color-ring: #2459c4;
+  --color-warning: #92400e;
+  --color-destructive: #b91c1c;
+}
+
+@layer base {
+  body {
+    @apply flex min-h-dvh flex-col bg-background font-sans text-foreground antialiased;
+  }
+
+  main {
+    flex: 1;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 3px;
+  }
+
+  :target {
+    scroll-margin-block-start: 1.5rem;
+  }
+}
+
+@layer components {
+  .site-container {
+    width: min(calc(100% - 2rem), 75rem);
+    margin-inline: auto;
+  }
+
+  .site-header {
+    @apply border-b border-border bg-background;
+  }
+
+  .header-content {
+    @apply grid items-center gap-x-4;
+    grid-template-columns: 1fr auto;
+    min-height: 4.5rem;
+  }
+
+  .skip-link {
+    @apply absolute start-4 top-3 z-10 -translate-y-[180%] rounded-lg bg-primary px-4 py-3 text-primary-foreground focus:translate-y-0;
+  }
+
+  .wordmark {
+    @apply inline-flex min-h-11 w-fit items-center gap-2.5 text-lg leading-none font-bold tracking-tight;
+  }
+
+  .wordmark-icon {
+    @apply inline-flex size-7 items-end justify-center gap-0.5 rounded-lg bg-primary pb-[7px];
+  }
+
+  .wordmark-icon i {
+    width: 3px;
+    height: 5px;
+    background: #a9e5d1;
+    border-radius: 1px;
+  }
+
+  .wordmark-icon i:nth-child(2) { height: 9px; }
+  .wordmark-icon i:nth-child(3) { height: 13px; }
+
+  .site-nav {
+    @apply flex flex-wrap items-center gap-x-6 text-sm font-medium text-secondary-foreground;
+  }
+
+  .site-nav a {
+    @apply inline-flex min-h-11 items-center hover:text-foreground hover:underline hover:underline-offset-4;
+  }
+
+  .header-content .site-nav {
+    @apply col-span-2 row-start-2 border-t border-border;
+  }
+
+  .header-cta {
+    @apply col-start-2 row-start-1 my-3;
+  }
+
+  .site-footer {
+    @apply border-t border-border bg-background;
+  }
+
+  .footer-content {
+    @apply flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-4;
+  }
+
+  .landing-hero {
+    @apply border-b border-border bg-canvas;
+  }
+
+  .hero-content {
+    @apply grid items-center gap-10 py-12;
+  }
+
+  .hero-title, .page-title {
+    @apply max-w-[16ch] font-semibold tracking-[-0.055em];
+    font-size: clamp(2rem, 5.5vw, 3rem);
+    line-height: 1.06;
+    text-wrap: balance;
+  }
+
+  .hero-lead {
+    @apply mt-5 max-w-[44ch] text-base leading-relaxed text-secondary-foreground;
+  }
+
+  .hero-actions {
+    @apply mt-7 flex flex-wrap items-center gap-x-5 gap-y-2;
+  }
+
+  .text-link {
+    @apply inline-flex min-h-11 items-center font-semibold text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent;
+  }
+
+  .sample-report {
+    @apply rounded-xl border border-border bg-background;
+  }
+
+  .sample-report-header, .sample-report-footer {
+    @apply px-5 py-4;
+  }
+
+  .sample-report-header {
+    @apply flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border;
+  }
+
+  .sample-report-body {
+    @apply px-5 py-5;
+  }
+
+  .sample-savings {
+    @apply text-4xl leading-tight font-semibold tracking-[-0.045em] text-accent tabular-nums;
+  }
+
+  .sample-spend {
+    @apply mt-4 divide-y divide-border border-t border-border text-sm;
+  }
+
+  .sample-spend > div {
+    @apply flex flex-wrap items-baseline justify-between gap-x-4 py-2.5;
+  }
+
+  .sample-spend dd {
+    @apply font-semibold tabular-nums;
+  }
+
+  .sample-report-footer {
+    @apply rounded-b-xl border-t border-border bg-accent-soft text-sm leading-relaxed text-secondary-foreground;
+  }
+
+  .provider-strip {
+    @apply border-b border-border;
+  }
+
+  .provider-content {
+    @apply flex flex-wrap items-baseline gap-x-8 gap-y-2 py-5;
+  }
+
+  .provider-content ul {
+    @apply flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold;
+  }
+
+  .landing-section {
+    @apply py-12;
+  }
+
+  .section-title {
+    @apply text-2xl font-semibold tracking-tight sm:text-3xl;
+  }
+
+  .process-list {
+    @apply mt-5 grid gap-5;
+  }
+
+  .process-list li {
+    @apply border-t border-input pt-3;
+  }
+
+  .methodology {
+    @apply border-y border-border bg-canvas;
+  }
+
+  .methodology-grid, .faq-grid {
+    @apply grid gap-x-12 gap-y-5;
+  }
+
+  .disclosure {
+    @apply border-t border-border;
+  }
+
+  .disclosure:last-child {
+    @apply border-b border-border;
+  }
+
+  .disclosure summary {
+    @apply flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 font-semibold;
+  }
+
+  .disclosure summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .disclosure-content {
+    @apply pb-4 leading-relaxed text-secondary-foreground;
+  }
+
+  .disclosure-icon {
+    @apply relative size-4 shrink-0 text-accent;
+  }
+
+  .disclosure-icon::before, .disclosure-icon::after {
+    content: '';
+    position: absolute;
+    inset: 7px 2px;
+    background: currentColor;
+  }
+
+  .disclosure-icon::after { transform: rotate(90deg); }
+  .disclosure[open] .disclosure-icon::after { display: none; }
+
+  @media (min-width: 40rem) {
+    .site-container { width: min(calc(100% - 3rem), 75rem); }
+    .header-content { grid-template-columns: 1fr auto auto; }
+    .header-content .site-nav { @apply col-span-1 col-start-2 row-start-1 border-0; }
+    .header-cta { @apply col-start-3; }
+    .process-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .methodology-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (min-width: 56rem) {
+    .site-container { width: min(calc(100% - 4rem), 75rem); }
+    .hero-content { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); padding-block: 4.5rem; }
+    .landing-section { @apply py-16; }
+    .faq-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+    .sample-report-header, .sample-report-footer, .sample-report-body { @apply px-6; }
+  }
+}

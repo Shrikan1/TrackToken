@@ -2,6 +2,8 @@
 
 TrackToken estimates LLM API costs from structured workloads and a versioned pricing catalog. The deterministic optimizer calculates savings and produces a shareable snapshot.
 
+The landing page explains the analysis with a mock workload priced by the same engine. The calculator entry page links back to the example while workload editing and the full dashboard are pending.
+
 ## Run locally
 
 Use Node.js 22 and run `npm ci`. Copy `.env.example` to `.env.local` for the report API and fill in the server-only settings.
@@ -27,6 +29,23 @@ Get the current catalog and model IDs from `GET /api/models`. Send `POST /api/re
 `GET /api/reports/[slug]` returns `200 { "data": { … } }` containing the public-by-link snapshot. Share the URL only with people who should see the workload volumes and costs. The API serves stored snapshots even when the current catalog or engine has changed.
 
 Both endpoints include `X-Request-Id`, `Cache-Control: no-store`, and `X-Robots-Tag: noindex, nofollow`. Errors use `{ "error": { "code": "…", "message": "…" } }`. Creation limits requests to 16 KiB and 20 attempts per 60-second Redis window per trusted client IP or shared quota. A 429 response includes `Retry-After` in seconds.
+
+### Reviewed optimization scenarios
+
+An ordinary report evaluates the current model with the supported cache and batch rates. For an evaluated workload, an operator can register a profile in the server-only `REPORT_SCENARIO_APPROVALS` JSON array and give the caller its ID. The caller opts in by adding `scenarioApprovalId` to the ordinary request. An approval ID identifies public-report evidence and grants no access to private data.
+
+| Profile field | Expected content |
+|---|---|
+| `id`, `catalogVersion` | A profile identifier such as `evaluated-summary-v1` and the exact catalog version used for the review |
+| `workloads[].scope` | All workload fields except `id`, in the order of the request's workload lines |
+| `workloads[].replacements` | Optional list of `{ providerId, modelId, evaluation }` for models evaluated on the full workload |
+| `workloads[].routing` | Optional `{ routablePercent, rationale, candidates }`, with a whole percentage from 1 to 99, a public explanation of the split, and a list of `{ providerId, modelId, evaluation }` reviewed on that subset |
+| `evaluation` | A public record with `id`, an HTTPS `url` without credentials or query parameters, and `checkedOn` in YYYY-MM-DD format |
+| `committedCapacityModels` | Optional list of supported `{ providerId, modelId }` pairs approved for the fictional 20% discount on selected standard uncached spend |
+
+Register profiles only after reviewing the full workload or the routing subset and its split rationale against the exact model revision. Publish only evaluation references intended for a public report. The engine still checks the catalog, task tier, model limits, and routing constraints. An unknown, stale, or mismatched profile returns `INVALID_SCENARIO_APPROVAL`. Invalid server configuration fails closed for requests that opt in. [Integration fixture](tests/integration/reports.test.ts)
+
+Reports created with an approval store `result.evidence` alongside their existing totals. It includes the catalog source links and dates, priced scenarios, evaluated routing share and allocation, and public evaluation references. Evidence changes create a fresh snapshot rather than altering an earlier report. Capacity savings remain a separate hypothetical scenario.
 
 ## Leads, report email and sharing
 

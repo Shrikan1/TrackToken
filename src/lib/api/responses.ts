@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 const errors = {
   INVALID_REQUEST: { status: 400, message: 'Submit valid workloads and accept public sharing.' },
   INVALID_WORKLOAD: { status: 400, message: 'A workload is incompatible with its selected catalog model.' },
+  INVALID_SCENARIO_APPROVAL: { status: 400, message: 'The scenario approval is unavailable for these workloads and catalog version.' },
   REPORT_NOT_FOUND: { status: 404, message: 'Report not found.' },
   REQUEST_TIMEOUT: { status: 408, message: 'The request body took too long to arrive.' },
   STALE_CATALOG: { status: 409, message: 'Refresh the model catalog and review your workloads.' },

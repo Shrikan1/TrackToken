@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { Container } from '@/components/layout/container';
 import { ApiError } from '@/lib/api/responses';
 import { formatReportUsd } from '@/lib/reports/format';
 import { getAppOrigin, reportPath } from '@/lib/reports/links';
@@ -36,24 +37,26 @@ async function ReportDetails({ params }: ReportPageProps) {
   const { currentMonthlyUsd, optimizedMonthlyUsd, monthlySavingsUsd, annualSavingsUsd } = report.result;
   return (
     <>
-      <dl>
+      <dl className="mt-6 grid gap-3 sm:grid-cols-2">
         <dt>Current monthly cost</dt><dd>{formatReportUsd(currentMonthlyUsd)}</dd>
         <dt>Optimized monthly cost</dt><dd>{formatReportUsd(optimizedMonthlyUsd)}</dd>
         <dt>Estimated monthly savings</dt><dd>{formatReportUsd(monthlySavingsUsd)}</dd>
         <dt>Estimated annual savings</dt><dd>{formatReportUsd(annualSavingsUsd)}</dd>
       </dl>
-      <a href={`/api/reports/${encodeURIComponent(report.slug)}`}>View the saved report data</a>
+      <a className="text-link mt-4" href={`/api/reports/${encodeURIComponent(report.slug)}`}>View the saved report data</a>
     </>
   );
 }
 
 export default function ReportPage(props: ReportPageProps) {
   return (
-    <main>
-      <h1>TrackToken Cost Optimization Report</h1>
-      <Suspense fallback={<p>Loading report…</p>}>
-        <ReportDetails {...props} />
-      </Suspense>
+    <main id="main-content" tabIndex={-1}>
+      <Container className="landing-section">
+        <h1 className="page-title">TrackToken Cost Optimization Report</h1>
+        <Suspense fallback={<p className="mt-4">Loading report…</p>}>
+          <ReportDetails {...props} />
+        </Suspense>
+      </Container>
     </main>
   );
 }

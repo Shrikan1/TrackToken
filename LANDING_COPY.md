@@ -1,6 +1,6 @@
 # TrackToken — Landing copy
 
-Draft v0.1, 2026-12-18. Validate with real customer conversations and update to reflect shipped behavior before submitting.
+Landing copy used in Milestone 10. Validate the workflow and copy with customer conversations before submission.
 
 ## Hero headline (6 words)
 
@@ -18,9 +18,9 @@ Supporting text: Free to use. See your results before sharing your email.
 
 ## Social proof block
 
-**Illustrative example — mocked, not a customer result.**
+**Example cost report · Mock workload · USD**
 
-A workload costing $1,000 per month could cost $650 in a hypothetical optimization scenario, saving $4,200 annually. Actual savings depend on model prices, workload characteristics and quality needs. No customer testimonials or verified adoption claims are implied.
+The example uses 100,000 Claude Sonnet 5.5 requests per month, with 2,000 input and 300 output tokens per request. It assumes a 60% repeated prefix share and 50% batch eligibility. The landing page shows the deterministic engine's estimate for these inputs and links to the catalog's pricing source. [Example workload and report](src/features/landing/example-report.tsx)
 
 ## How it works
 

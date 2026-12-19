@@ -44,11 +44,13 @@ flowchart TD
 
 ## 3. Data flow
 
+The Milestone 10 landing and calculator entry are static Server Components in a common root layout. Tailwind tokens and a locally served Geist font define the shared interface. The landing example prices synthetic inputs through the existing optimizer during prerendering. Report rendering still reads the stored snapshot on the server.
+
 1. Visitor enters one or more manual workload lines or submits a bounded plain-English description.
 2. Intake route validates request size, applies per-IP rate limits, reserves maximum plausible AI cost, then calls the configured model with a constrained JSON schema, fixed output limit and timeout. No tools or external actions are available to the model.
 3. Validate the returned draft against Zod and the model catalog. Unknown fields remain unresolved; inferred values are explicitly labeled. Failure returns a recoverable manual-entry state. Do not calculate before confirmation.
 4. The visitor reviews and confirms the structured workloads. The browser submits only validated workload inputs, never trusted prices or savings.
-5. The server loads the pinned catalog and engine version, calculates current spend, enumerates eligible scenarios, chooses a defensible recommendation, and creates a report snapshot. Manual mode uses no LLM.
+5. The server loads the pinned catalog and engine version. For an opt-in request it matches a server-owned approval against the catalog and the full ordered set of workload inputs. It passes only the applicable model identities and reviewed routing split to the existing optimizer, then snapshots the computed result and public evidence. Manual mode uses no LLM.
 6. Persist the public-safe snapshot and return an opaque randomly generated slug. Public pages and OG images read only that snapshot. Show a disclosure before generation that workload volumes and costs appear on a public-by-link report.
 7. Optional lead capture validates consent and stores a private lead with the selected intent. A `save_report` submission schedules one claimable email, while call and price-alert intents record interest. Delivery failures leave the lead and report available.
 
@@ -75,6 +77,8 @@ Return stable error codes for validation failures, rate limits, unavailable AI a
 Use parameterized ORM queries, server-only credentials and migrations in version control. Do not store raw intake text in logs. Define retention/deletion and consent behavior before launch. Public-by-link is not private; use random non-sequential slugs and noindex metadata to discourage indexing.
 
 The report repository uses Drizzle over Neon HTTP. PostgreSQL's unique constraints resolve simultaneous fingerprint and slug conflicts. Each conflict lookup runs as a separate statement so it can see the committed row. Both routes disable response caching and log only the route operation, stable error code and server-generated request ID on service failures. [Drizzle insert API](https://orm.drizzle.team/docs/insert)
+
+Reviewed scenario evidence occupies an optional field of the existing result JSONB. This keeps earlier snapshots readable without a migration. The report fingerprint includes the matched approval for those reports so a revised evaluation cannot replay to a row with older evidence. Intake, report and lead limits apply as before. [Approval configuration](README.md#reviewed-optimization-scenarios)
 
 ### Report email and previews
 

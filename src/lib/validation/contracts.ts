@@ -15,8 +15,10 @@ const Requests = z.number().int().min(0).max(1_000_000_000);
 const Tokens = z.number().int().min(0).max(10_000_000);
 const Share = z.number().finite().min(0).max(1);
 const Version = z.string().min(1).max(100);
+export const ScenarioApprovalId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,79}$/);
 export const ReportSlug = z.string().length(22).regex(/^[A-Za-z0-9_-]+$/);
 export const USD = z.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]+)?$/).max(80);
+export const ModelIdentity = z.object({ providerId: ProviderId, modelId: ModelId }).strict();
 
 export const WorkloadLine = z.object({
   id: LineId,
@@ -80,6 +82,7 @@ export const CreateReportRequest = z.object({
   catalogVersion: Version,
   workloads: Workloads,
   publicDisclosureAccepted: z.literal(true),
+  scenarioApprovalId: ScenarioApprovalId.optional(),
 }).strict();
 export type CreateReportRequest = z.infer<typeof CreateReportRequest>;
 
@@ -92,6 +95,34 @@ const LeverSavings = z.object({
   downgradeUsd: USD, cachingUsd: USD, batchUsd: USD, routingUsd: USD,
 }).strict();
 const Assumption = z.object({ code: z.string().max(100), description: z.string().max(1000) }).strict();
+export const Source = z.object({ id: z.string().min(1), url: z.string().url(), checkedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict();
+export const EvaluationSource = Source.extend({
+  id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/),
+  url: z.url({ protocol: /^https$/, hostname: z.regexes.domain }).max(500).refine(value => {
+    const url = URL.parse(value);
+    return url !== null && !url.username && !url.password && !url.search;
+  }),
+  checkedOn: z.iso.date(),
+}).strict();
+const ScenarioEvidence = ModelIdentity.extend({
+  strategy: z.enum(['replace', 'route']),
+  monthlyCostUsd: USD,
+  sourceIds: z.array(z.string()),
+  evaluation: EvaluationSource,
+  routedRequests: Requests.optional(),
+}).strict();
+const ReportEvidence = z.object({
+  catalogSources: z.array(Source),
+  committedCapacityModels: z.array(ModelIdentity),
+  workloads: z.array(z.object({
+    workloadId: LineId,
+    baselineSourceIds: z.array(z.string()),
+    selectedSourceIds: z.array(z.string()),
+    requestedRoutableShare: Share.optional(),
+    routingRationale: z.string().min(1).max(300).optional(),
+    scenarios: z.array(ScenarioEvidence),
+  }).strict()).min(1).max(10),
+}).strict();
 const ReportLine = z.object({
   workloadId: LineId,
   currentCostUsd: USD, optimizedCostUsd: USD, savingsUsd: USD,
@@ -115,6 +146,7 @@ export const ResultSnapshot = z.object({
   levers: LeverSavings,
   lines: z.array(ReportLine).min(1).max(10),
   assumptions: z.array(Assumption).max(40),
+  evidence: ReportEvidence.optional(),
 }).strict();
 export const REPORT_SCHEMA_VERSION = 1;
 export const PublicReport = z.object({
@@ -123,7 +155,11 @@ export const PublicReport = z.object({
   workloads: Workloads, result: ResultSnapshot,
 }).strict().refine(report =>
   report.workloads.length === report.result.lines.length &&
-  report.workloads.every((line, index) => line.id === report.result.lines[index].workloadId),
+  report.workloads.every((line, index) => line.id === report.result.lines[index].workloadId) &&
+  (!report.result.evidence || (
+    report.workloads.length === report.result.evidence.workloads.length &&
+    report.workloads.every((line, index) => line.id === report.result.evidence?.workloads[index]?.workloadId)
+  )),
   { message: 'Result lines must correspond to the report workloads.' },
 );
 
@@ -147,7 +183,6 @@ export type TaskType = z.infer<typeof TaskType>;
 export type QualityTier = z.infer<typeof QualityTier>;
 export type QualityRequirement = z.infer<typeof QualityRequirement>;
 
-export const Source = z.object({ id: z.string().min(1), url: z.string().url(), checkedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict();
 const RatePair = z.object({ inputUsdPerMillion: USD, outputUsdPerMillion: USD }).strict();
 const CacheRates = z.object({
   minPrefixTokens: Tokens,

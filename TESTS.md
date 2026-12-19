@@ -164,3 +164,10 @@ These checks used the credentials from the ignored `.env.local`, the configured 
 | Resend delivery | **Not sent.** At the last configuration check, the sender domain was unverified, `APP_URL` was `http://localhost`, and the API key had full access. The approved one-recipient send remains pending a verified sender, public HTTPS URL, and sending-only key. |
 
 The successful live checks above are distinct from the automated simulations. They do not constitute load testing, deliverability verification, inbox placement testing, or production deployment validation. Do not enable transactional delivery until the Resend configuration findings are corrected and the single approved send is completed.
+
+## Milestone 10 verification — 2026-12-20
+
+- `npm test` passed all **288 tests across 17 files**. Four new cases in `tests/integration/reports.test.ts` exercise the production report handlers with PGlite and mocked Redis. The cases verify exact and non-overlapping replacement, routing and committed-capacity amounts, immutable saved evidence and replay, rejection of unknown, stale or mismatched approvals and client-supplied evidence, preservation of the quality floor, and fail-closed handling of malformed profiles. The evaluation records in those tests are synthetic.
+- `npm run lint`, `npm run type-check`, and `npm run build` passed with Next.js 16.5.3. The landing and calculator entry prerender as static pages. Public report and social image routes are present in the build.
+- Local Chrome via Playwright checked the production landing at 360, 390, 768, 1,024 and 1,440 px. All widths fit without horizontal overflow and the primary control measured 48 px high. Checks also covered the local font, six catalog providers, five FAQ controls, keyboard skip link and FAQ activation, the calculator handoff and example link, and a 404 from the public report API for a malformed slug.
+- Production scenario approvals require reviewed evaluation records from the operator. This verification used the test fixtures and local production build. Deployed Lighthouse and live transactional email verification remain pending.
