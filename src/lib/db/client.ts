@@ -5,9 +5,9 @@ import { drizzle } from 'drizzle-orm/neon-http';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 
 export type ReportDatabase = Pick<PgDatabase<PgQueryResultHKT>, 'insert' | 'select'>;
+export type LeadDatabase = Pick<PgDatabase<PgQueryResultHKT>, 'insert' | 'select' | 'update'>;
 
-export function getDatabase(): ReportDatabase {
-  const connectionString = process.env.DATABASE_URL;
+function connect(connectionString: string | undefined) {
   if (!connectionString) throw new Error('Missing database configuration.');
   const url = new URL(connectionString);
   if (!['postgres:', 'postgresql:'].includes(url.protocol) ||
@@ -20,4 +20,12 @@ export function getDatabase(): ReportDatabase {
     fetchOptions: { signal: AbortSignal.timeout(5_000), cache: 'no-store' },
   });
   return drizzle(client);
+}
+
+export function getDatabase(): ReportDatabase {
+  return connect(process.env.DATABASE_URL);
+}
+
+export function getLeadDatabase(): LeadDatabase {
+  return connect(process.env.LEADS_DATABASE_URL);
 }

@@ -19,6 +19,19 @@ const errors = {
   INTAKE_UNAVAILABLE: { status: 503, message: 'AI intake is temporarily unavailable.' },
   INTAKE_INVALID_DRAFT: { status: 503, message: 'AI intake could not produce a valid draft.' },
   INTAKE_TIMEOUT: { status: 504, message: 'AI intake took too long to respond.' },
+  INVALID_LEAD: { status: 400, message: 'Submit a valid email address, report, intent, and consent.' },
+  LEAD_RATE_LIMITED: { status: 429, message: 'Too many lead submissions. Try again later.' },
+  LEAD_RATE_LIMIT_UNAVAILABLE: { status: 503, message: 'Lead capture is temporarily unavailable.' },
+  LEAD_EMAIL_RATE_LIMITED: { status: 429, message: 'The report email limit has been reached.' },
+  LEAD_UNAVAILABLE: { status: 503, message: 'Lead capture is temporarily unavailable. Your report link still works.' },
+} as const;
+
+const fallbackCodes = {
+  create: 'REPORT_UNAVAILABLE',
+  read: 'REPORT_UNAVAILABLE',
+  preview: 'REPORT_UNAVAILABLE',
+  intake: 'INTAKE_UNAVAILABLE',
+  lead: 'LEAD_UNAVAILABLE',
 } as const;
 
 export class ApiError extends Error {
@@ -28,8 +41,8 @@ export class ApiError extends Error {
 }
 
 export async function apiResponse<T>(
-  operation: 'create' | 'read' | 'intake',
-  run: (requestId: string) => Promise<{ data: T; status: number }>,
+  operation: keyof typeof fallbackCodes,
+  run: (requestId: string) => Promise<{ data: T; status: number } | Response>,
 ): Promise<Response> {
   const requestId = randomUUID();
   const headers = new Headers({
@@ -39,11 +52,14 @@ export async function apiResponse<T>(
   });
 
   try {
-    const { data, status } = await run(requestId);
-    return Response.json({ data }, { status, headers });
+    const result = await run(requestId);
+    if (result instanceof Response) {
+      headers.forEach((value, key) => result.headers.set(key, value));
+      return result;
+    }
+    return Response.json({ data: result.data }, { status: result.status, headers });
   } catch (error) {
-    const fallback = operation === 'intake' ? 'INTAKE_UNAVAILABLE' : 'REPORT_UNAVAILABLE';
-    const { code, retryAfter } = error instanceof ApiError ? error : new ApiError(fallback);
+    const { code, retryAfter } = error instanceof ApiError ? error : new ApiError(fallbackCodes[operation]);
     const { status, message } = errors[code];
     if (status >= 500) console.error({ operation, code, requestId });
     if (retryAfter !== undefined) headers.set('Retry-After', String(retryAfter));

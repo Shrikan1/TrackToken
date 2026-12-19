@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import type { z } from 'zod';
+import type { LeadIntent, SpendBand } from '../validation/contracts';
 
 // The versioned SQL in db/migrations owns the database schema.
 export const reports = pgTable('reports', {
@@ -22,4 +24,26 @@ export const reports = pgTable('reports', {
   check('reports_result_snapshot_check', sql`jsonb_typeof(${table.resultSnapshot}) = 'object'`),
   check('reports_check', sql`jsonb_array_length(${table.workloadSnapshot}) BETWEEN 1 AND 10`),
   index('reports_created_at_idx').on(table.createdAt),
+]);
+
+const emailStatuses = ['pending', 'sending', 'accepted', 'failed', 'unknown'] as const;
+
+export const leads = pgTable('leads', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  reportId: uuid('report_id').notNull().references(() => reports.id, { onDelete: 'restrict' }),
+  email: text('email').notNull(),
+  company: text('company'),
+  role: text('role'),
+  spendBand: text('spend_band').$type<z.infer<typeof SpendBand>>(),
+  intent: text('intent').$type<z.infer<typeof LeadIntent>>().notNull(),
+  consentAt: timestamp('consent_at', { withTimezone: true }).notNull().defaultNow(),
+  emailStatus: text('email_status', { enum: emailStatuses }).notNull().default('pending'),
+  emailProviderId: text('email_provider_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  unique('leads_report_id_email_intent_key').on(table.reportId, table.email, table.intent),
+  index('leads_created_at_idx').on(table.createdAt),
+  index('leads_email_pending_idx').on(table.updatedAt)
+    .where(sql`${table.emailStatus} IN ('pending','sending','failed','unknown')`),
 ]);

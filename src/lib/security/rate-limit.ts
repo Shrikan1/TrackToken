@@ -9,6 +9,8 @@ import { evalRedis } from './redis';
 const limits = {
   report: { requests: 20, windowMs: 60_000, exceeded: 'RATE_LIMITED', unavailable: 'RATE_LIMIT_UNAVAILABLE' },
   intake: { requests: 5, windowMs: 3_600_000, exceeded: 'INTAKE_RATE_LIMITED', unavailable: 'INTAKE_RATE_LIMIT_UNAVAILABLE' },
+  lead: { requests: 5, windowMs: 3_600_000, exceeded: 'LEAD_RATE_LIMITED', unavailable: 'LEAD_RATE_LIMIT_UNAVAILABLE' },
+  'lead-email': { requests: 3, windowMs: 3_600_000, exceeded: 'LEAD_EMAIL_RATE_LIMITED', unavailable: 'LEAD_RATE_LIMIT_UNAVAILABLE' },
 } as const;
 const increment = `
 local requests = redis.call('INCR', KEYS[1])
@@ -27,7 +29,7 @@ function requestIdentity(headers: Headers): string {
   return version === 6 ? new URL(`http://[${address}]`).hostname : address;
 }
 
-export async function enforceRateLimit(scope: keyof typeof limits, headers: Headers): Promise<void> {
+async function enforceCounter(scope: keyof typeof limits, identity: () => string): Promise<void> {
   const limit = limits[scope];
   let result: z.infer<typeof Counter>;
   try {
@@ -36,7 +38,7 @@ export async function enforceRateLimit(scope: keyof typeof limits, headers: Head
       throw new Error('Invalid report rate limit configuration.');
     }
 
-    const digest = createHmac('sha256', secret).update(requestIdentity(headers)).digest('hex');
+    const digest = createHmac('sha256', secret).update(identity()).digest('hex');
     result = Counter.parse(await evalRedis(increment, `rl:${scope}:${digest}`, [String(limit.windowMs)]));
   } catch {
     throw new ApiError(limit.unavailable);
@@ -46,4 +48,12 @@ export async function enforceRateLimit(scope: keyof typeof limits, headers: Head
   if (requests > limit.requests) {
     throw new ApiError(limit.exceeded, Math.max(1, Math.ceil(remainingMs / 1_000)));
   }
+}
+
+export function enforceRateLimit(scope: 'report' | 'intake' | 'lead', headers: Headers): Promise<void> {
+  return enforceCounter(scope, () => requestIdentity(headers));
+}
+
+export function enforceReportEmailLimit(email: string): Promise<void> {
+  return enforceCounter('lead-email', () => email);
 }

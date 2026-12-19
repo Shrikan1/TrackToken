@@ -5,7 +5,7 @@ const BODY_TIMEOUT_MS = 5_000;
 
 export async function readJsonBody(
   request: Request,
-  invalidBody: 'INVALID_REQUEST' | 'INVALID_INTAKE' = 'INVALID_REQUEST',
+  invalidBody: 'INVALID_REQUEST' | 'INVALID_INTAKE' | 'INVALID_LEAD' = 'INVALID_REQUEST',
 ): Promise<unknown> {
   const mediaType = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
   const encoding = request.headers.get('content-encoding')?.trim().toLowerCase();
