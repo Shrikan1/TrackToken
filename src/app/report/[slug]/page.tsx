@@ -5,7 +5,7 @@ import { Container } from '@/components/layout/container';
 import { ReportDashboard } from '@/features/report/report-dashboard';
 import { ApiError } from '@/lib/api/responses';
 import { getCatalog } from '@/lib/catalog';
-import { getAppOrigin, reportPath } from '@/lib/reports/links';
+import { getAppOrigin, reportPath, REPORT_PREVIEW_ALT } from '@/lib/reports/links';
 import { getPublicReport } from '@/lib/reports/service';
 
 type ReportPageProps = { params: Promise<{ slug: string }> };
@@ -22,7 +22,10 @@ export async function generateMetadata({ params }: ReportPageProps): Promise<Met
     robots: { index: false, follow: false },
     alternates: { canonical: url },
     openGraph: { title, description, type: 'website', url },
-    twitter: { title, description, card: 'summary_large_image' },
+    twitter: {
+      title, description, card: 'summary_large_image',
+      images: [{ url: `${url}/opengraph-image`, alt: REPORT_PREVIEW_ALT }],
+    },
   };
 }
 

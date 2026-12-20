@@ -4,6 +4,12 @@ const approvedSlug = 'a'.repeat(22);
 const historicalSlug = 'b'.repeat(22);
 const unavailableSlug = 'c'.repeat(22);
 const invalidSnapshotSlug = 'd'.repeat(22);
+const savingsAtBoundary = new Map([
+  ['e'.repeat(22), ['49.99999999', '1950.00000001', '599.99999988', '1930.00000001', '839.99999988']],
+  ['f'.repeat(22), ['50', '1950', '600', '1930', '840']],
+  ['g'.repeat(22), ['1000', '1000', '12000', '980', '12240']],
+  ['h'.repeat(22), ['1000.00000001', '999.99999999', '12000.00000012', '979.99999999', '12240.00000012']],
+]);
 const model = { providerId: 'openai', modelId: 'gpt-6-luna' };
 const baselineSource = { id: 'test-baseline', checkedOn: '2026-12-18', url: 'https://pricing.example.com/baseline' };
 const selectedSource = { id: 'test-selected', checkedOn: '2026-12-18', url: 'https://pricing.example.com/selected' };
@@ -74,6 +80,18 @@ function reportRow(slug, catalog, workloads, result) {
   return [slug, catalog, '1.0.0', '1', '2026-12-19 12:00:00+00', JSON.stringify(workloads), JSON.stringify(result)];
 }
 
+function boundaryResult([monthlySavingsUsd, optimizedMonthlyUsd, annualSavingsUsd, combinedMonthlyUsd, combinedAnnualSavingsUsd]) {
+  const levers = { ...zeroLevers, cachingUsd: monthlySavingsUsd };
+  return {
+    ...historicalResult, currentMonthlyUsd: '2000', optimizedMonthlyUsd, monthlySavingsUsd, annualSavingsUsd, levers,
+    committedCapacity: {
+      assumedDiscountShare: 0.2, eligibleSpendUsd: '100', additionalMonthlySavingsUsd: '20',
+      combinedMonthlyUsd, combinedAnnualSavingsUsd,
+    },
+    lines: [{ ...historicalResult.lines[0], currentCostUsd: '2000', optimizedCostUsd: optimizedMonthlyUsd, savingsUsd: monthlySavingsUsd, levers }],
+  };
+}
+
 globalThis.fetch = async (resource, init) => {
   const connection = new Headers(init?.headers).get('Neon-Connection-String');
   if (!connection || new URL(connection).hostname !== 'report-fixture.invalid') return originalFetch(resource, init);
@@ -84,6 +102,7 @@ globalThis.fetch = async (resource, init) => {
   const rows = [];
   if (slug === approvedSlug) rows.push(reportRow(slug, '1.1.0', [first, second], approvedResult));
   if (slug === historicalSlug) rows.push(reportRow(slug, 'historical-catalog', [{ ...first, monthlyRequests: 0 }], historicalResult));
+  if (savingsAtBoundary.has(slug)) rows.push(reportRow(slug, '1.1.0', [first], boundaryResult(savingsAtBoundary.get(slug))));
   if (slug === invalidSnapshotSlug) {
     rows.push(reportRow(slug, '1.1.0', [{ ...first, monthlyRequests: 0 }], { ...historicalResult, privateEmail: 'private@example.com' }));
   }

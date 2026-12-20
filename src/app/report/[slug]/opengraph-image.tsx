@@ -1,9 +1,10 @@
 import { ImageResponse } from 'next/og';
 import { apiResponse } from '@/lib/api/responses';
 import { formatReportUsd } from '@/lib/reports/format';
+import { REPORT_PREVIEW_ALT } from '@/lib/reports/links';
 import { getPublicReport } from '@/lib/reports/service';
 
-export const alt = 'TrackToken report showing estimated monthly and annual technical savings';
+export const alt = REPORT_PREVIEW_ALT;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 

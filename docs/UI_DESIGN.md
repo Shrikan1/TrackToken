@@ -89,6 +89,8 @@ Repeated prefix and batch-ready share must be editable as percentages, with frac
 
 The dashboard renders the saved public snapshot on the server. It preserves stored USD precision, pairs each visual bar with a labeled amount, and shows the hypothetical Meterline scenario separately. For historical reports it uses retained evidence and only consults current catalog metadata when the catalog version matches. When the snapshot lacks a source or detailed rejection reason, the dashboard states the available evidence and describes the applicable eligibility requirements.
 
+Milestone 14 adds the share link near the report heading and an optional contact section below the results. The server selects the primary invitation from exact technical monthly savings. Contact options reuse one form and require fresh consent when the intent changes. A successful submission acknowledges receipt. Clipboard failure shows a selectable public URL.
+
 1. Report header: creation date, catalog version/check date, share/copy link, edit workload.
 2. Three KPI cards: current monthly cost, optimized monthly cost (technical savings only), annual technical savings; display monthly savings and percent, with zero-spend case defined as not applicable.
 3. Savings attribution chart: horizontal bar chart or waterfall with labels and equivalent text/table. Applied contributions reconcile with current minus optimized spend. Show unavailable or zero-saving levers honestly. Show routing versus replacement as competing scenarios when relevant; never sum mutually exclusive savings.

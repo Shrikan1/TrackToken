@@ -64,7 +64,11 @@ Use Resend's Free plan for this integration. All app instances sharing the same 
 
 `POST /api/leads` accepts `reportSlug`, `email`, `intent`, and `consent: true`. The contact may add `company`, `role`, and `spendBand`. A valid submission returns `202 { "data": { "status": "received", "reportPath": "/report/…" } }`. For `save_report`, email delivery is attempted after the response. The other intents are `request_call` and `price_alert`. The response confirms the lead was saved, and the report path remains available if delivery fails.
 
+The report uses saved technical monthly savings to choose its primary contact action. Above $1,000 it offers Meterline call interest, below $50 it offers price-drop interest, and from $50 through $1,000 it offers report email. Report email remains available alongside the call and price-drop options. Forms require consent for the selected action and display receipt based on the API acknowledgment. Contact fields stay in memory until submission or navigation.
+
 Share `/report/[slug]` for the public report summary and social card metadata. `/report/[slug]/opengraph-image` serves the PNG. The image reports the saved technical savings in USD and omits private lead fields.
+
+The copy button uses the configured public `APP_URL` when available and the browser origin otherwise. It copies only the saved report path, excluding query strings and fragments. Clipboard failure exposes a selectable URL. Open Graph and Twitter/X use the report-specific PNG.
 
 ## Optional AI intake
 

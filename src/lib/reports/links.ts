@@ -1,5 +1,7 @@
 import 'server-only';
 
+export const REPORT_PREVIEW_ALT = 'TrackToken report showing estimated monthly and annual technical savings';
+
 export function getAppOrigin(): URL | null {
   const value = process.env.APP_URL?.trim();
   if (!value || !URL.canParse(value)) return null;

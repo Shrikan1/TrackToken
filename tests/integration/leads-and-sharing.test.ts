@@ -3,11 +3,13 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '@/app/api/leads/route';
+import { GET as getSavedReport } from '@/app/api/reports/[slug]/route';
 import ReportImage, { size } from '@/app/report/[slug]/opengraph-image';
 import { generateMetadata } from '@/app/report/[slug]/page';
 import { getDatabase, getLeadDatabase } from '@/lib/db/client';
 import { leads, reports } from '@/lib/db/schema';
 import { getCatalog } from '@/lib/catalog';
+import { prepareLeadRequest } from '@/features/report/lead-request';
 import { ENGINE_VERSION, optimizeWorkloads } from '@/lib/engine';
 import type { WorkloadLine } from '@/lib/validation/contracts';
 
@@ -161,6 +163,24 @@ describe('private lead capture and report delivery', () => {
     expect(responses.map(response => response.status)).toEqual([202, 202]);
     expect(jobs).toHaveLength(0);
     expect((await db.select().from(leads)).map(lead => lead.intent).sort()).toEqual(['price_alert', 'request_call']);
+  });
+
+  it('accepts the dashboard contact payload and keeps submitted details out of the public report', async () => {
+    const { payload } = prepareLeadRequest(slug, 'request_call', {
+      email: ' Contact@Example.COM ', company: 'Private Co', role: 'FinOps Lead',
+      spendBand: '50_to_999', consent: true,
+    });
+    if (!payload) throw new Error('Invalid lead fixture.');
+    expect((await submit(payload)).status).toBe(202);
+    expect((await db.select().from(leads))[0]).toMatchObject({
+      email: 'contact@example.com', company: 'Private Co', role: 'FinOps Lead', intent: 'request_call',
+    });
+    const url = `https://tracktoken.example/api/reports/${slug}`;
+    const response = await getSavedReport(new Request(url), { params: Promise.resolve({ slug }) });
+    expect(response.status).toBe(200);
+    const publicJson = await response.text();
+    expect(publicJson).toContain(slug);
+    expect(publicJson).not.toMatch(/contact@example\.com|Private Co|FinOps Lead|50_to_999|request_call|consentAt/);
   });
 
   it.each([
@@ -377,7 +397,7 @@ describe('report sharing', () => {
     expect(await generateMetadata({ params: Promise.resolve({ slug }) })).toMatchObject({
       metadataBase: new URL('https://tracktoken.example'),
       alternates: { canonical: '/report/' + slug },
-      twitter: { card: 'summary_large_image' },
+      twitter: { card: 'summary_large_image', images: [{ url: `/report/${slug}/opengraph-image` }] },
       robots: { index: false, follow: false },
     });
     await expectError(await image('invalid'), 404, 'REPORT_NOT_FOUND');
