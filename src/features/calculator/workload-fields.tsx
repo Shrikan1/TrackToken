@@ -6,33 +6,20 @@ import { FormField } from '@/components/ui/form-field';
 import { providerNames } from '@/lib/catalog/provider-names';
 import { QualityRequirement, TaskType } from '@/lib/validation/contracts';
 import type { CalculatorCatalog } from './catalog';
+import { FieldOrigin } from './field-origin';
 import type { FieldErrors } from './validate-workload';
 import { MAX_NUMBER_LENGTH, type DraftField, type WorkloadDraft } from './workload-draft';
-
-const taskLabels = {
-  chat: 'Chat and support',
-  classification_extraction: 'Classification or extraction',
-  summarization: 'Summarization',
-  code_generation: 'Code generation',
-  rag_qa: 'Retrieval and question answering',
-  agentic_multi_step: 'Agents and multi-step workflows',
-} satisfies Record<TaskType, string>;
-
-const qualityLabels = {
-  must_stay_frontier: 'Must stay frontier',
-  good_enough: 'Good enough for this task',
-  cheapest_that_works: 'Cheapest that works',
-} satisfies Record<QualityRequirement, string>;
+import { fieldLabels, qualityLabels, taskLabels } from './workload-labels';
 
 const usageFields = [
-  { name: 'monthlyRequests', label: 'Monthly requests', help: 'Count API calls, including calls made by multi-step workflows.' },
-  { name: 'avgInputTokens', label: 'Average input tokens', help: 'Include the system prompt, user message, and any retrieved context per request.' },
-  { name: 'avgOutputTokens', label: 'Average output tokens', help: 'Average tokens generated per request. Round to a whole token.' },
+  { name: 'monthlyRequests', help: 'Count API calls, including calls made by multi-step workflows.' },
+  { name: 'avgInputTokens', help: 'Include the system prompt, user message, and any retrieved context per request.' },
+  { name: 'avgOutputTokens', help: 'Average tokens generated per request. Round to a whole token.' },
 ] as const;
 
 const opportunityFields = [
-  { name: 'repeatedPrefixPercent', label: 'Repeated input prefix (%)', help: 'Percent of each prompt that begins with identical tokens. Reuse makes those tokens candidates for caching.' },
-  { name: 'batchEligiblePercent', label: 'Batch-eligible requests (%)', help: 'Percent of requests that can wait up to 24 hours. Enter 0 for interactive traffic.' },
+  { name: 'repeatedPrefixPercent', help: 'Percent of each prompt that begins with identical tokens. Reuse makes those tokens candidates for caching.' },
+  { name: 'batchEligiblePercent', help: 'Percent of requests that can wait up to 24 hours. Enter 0 for interactive traffic.' },
 ] as const;
 
 type NumberField = (typeof usageFields | typeof opportunityFields)[number];
@@ -47,7 +34,7 @@ export function workloadFieldId(id: string, field: DraftField) {
 }
 
 export function WorkloadFields({
-  workload, index, catalog, errors, showErrors, canDuplicate, canRemove, disabled, onChange, onDuplicate, onRemove,
+  workload, index, catalog, errors, showErrors, canDuplicate, canRemove, disabled, onChange, onDuplicate, onRemove, onConfirmInferences,
 }: {
   workload: WorkloadDraft;
   index: number;
@@ -60,6 +47,7 @@ export function WorkloadFields({
   onChange: (workload: WorkloadDraft) => void;
   onDuplicate: () => void;
   onRemove: () => void;
+  onConfirmInferences?: () => void;
 }) {
   const [touched, setTouched] = useState<Partial<Record<DraftField, boolean>>>({});
   const label = `Workload ${index + 1}`;
@@ -68,9 +56,12 @@ export function WorkloadFields({
   const selectedModel = models.find(model => model.id === workload.modelId);
 
   function fieldProps(field: DraftField) {
+    const origin = workload.origins?.[field];
     return {
       id: workloadFieldId(workload.id, field),
       error: showErrors || touched[field] ? errors[field] : undefined,
+      label: fieldLabels[field],
+      note: origin ? <FieldOrigin field={field} origin={origin} /> : undefined,
     };
   }
 
@@ -78,9 +69,9 @@ export function WorkloadFields({
     setTouched(current => ({ ...current, [field]: true }));
   }
 
-  function renderNumberField({ name, label, help }: NumberField) {
+  function renderNumberField({ name, help }: NumberField) {
     return (
-      <FormField key={name} {...fieldProps(name)} label={label} help={help}>
+      <FormField key={name} {...fieldProps(name)} help={help}>
         {attributes => (
           <input
             {...attributes}
@@ -109,7 +100,7 @@ export function WorkloadFields({
         </div>
       </div>
       <div className="workload-field-grid">
-        <FormField {...fieldProps('providerId')} label="Provider" help="Choose the provider that bills this workload.">
+        <FormField {...fieldProps('providerId')} help="Choose the provider that bills this workload.">
           {attributes => (
             <select {...attributes} className="form-control" required value={workload.providerId}
               onBlur={() => touch('providerId')}
@@ -126,7 +117,7 @@ export function WorkloadFields({
             </select>
           )}
         </FormField>
-        <FormField {...fieldProps('modelId')} label="Current model" help={selectedModel
+        <FormField {...fieldProps('modelId')} help={selectedModel
           ? `Up to ${number.format(selectedModel.maxContextTokens)} total context tokens and ${number.format(selectedModel.maxOutputTokens)} output tokens.`
           : 'Select the model currently in use.'}
         >
@@ -146,7 +137,7 @@ export function WorkloadFields({
       </div>
       <div className="workload-field-grid workload-usage-grid">{usageFields.map(renderNumberField)}</div>
       <div className="workload-field-grid">
-        <FormField {...fieldProps('taskType')} label="Task type" help="Choose the main job this model performs.">
+        <FormField {...fieldProps('taskType')} help="Choose the main job this model performs.">
           {attributes => (
             <select {...attributes} className="form-control" required value={workload.taskType}
               onBlur={() => touch('taskType')}
@@ -157,7 +148,7 @@ export function WorkloadFields({
             </select>
           )}
         </FormField>
-        <FormField {...fieldProps('qualityRequirement')} label="Quality requirement" help="Choose the minimum quality you can accept for this task.">
+        <FormField {...fieldProps('qualityRequirement')} help="Choose the minimum quality you can accept for this task.">
           {attributes => (
             <select {...attributes} className="form-control" required value={workload.qualityRequirement}
               onBlur={() => touch('qualityRequirement')}
@@ -170,6 +161,13 @@ export function WorkloadFields({
         </FormField>
         {opportunityFields.map(renderNumberField)}
       </div>
+      {onConfirmInferences && (
+        <div className="mt-5 border-t border-border pt-3">
+          <p className="form-help">Review the inferred values above before you generate a report.</p>
+          <Button id={`${workloadHeadingId(workload.id)}-confirm`} type="button" variant="outline" className="mt-2"
+            onClick={onConfirmInferences}>Confirm inferred values</Button>
+        </div>
+      )}
     </fieldset>
   );
 }

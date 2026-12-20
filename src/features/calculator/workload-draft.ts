@@ -5,6 +5,13 @@ export const MAX_NUMBER_LENGTH = 24;
 const StoredNumber = z.string().max(MAX_NUMBER_LENGTH).regex(/^[\d.,+-]*$/);
 const blank = z.literal('');
 
+export const draftFieldOrder = [
+  'providerId', 'modelId', 'monthlyRequests', 'avgInputTokens', 'avgOutputTokens',
+  'taskType', 'qualityRequirement', 'repeatedPrefixPercent', 'batchEligiblePercent',
+] as const;
+const DraftField = z.enum(draftFieldOrder);
+const DraftOrigins = z.partialRecord(DraftField, z.enum(['explicit', 'inferred', 'unknown', 'confirmed']));
+
 export const StoredWorkload = z.strictObject({
   id: WorkloadLine.shape.id,
   providerId: WorkloadLine.shape.providerId.or(blank),
@@ -16,6 +23,7 @@ export const StoredWorkload = z.strictObject({
   qualityRequirement: WorkloadLine.shape.qualityRequirement.or(blank),
   repeatedPrefixPercent: StoredNumber,
   batchEligiblePercent: StoredNumber,
+  origins: DraftOrigins.optional(),
 });
 
 export const SavedDraft = z.strictObject({
@@ -26,7 +34,8 @@ export const SavedDraft = z.strictObject({
 });
 
 export type WorkloadDraft = z.infer<typeof StoredWorkload>;
-export type DraftField = Exclude<keyof WorkloadDraft, 'id'>;
+export type DraftField = z.infer<typeof DraftField>;
+export type FieldOrigin = NonNullable<z.infer<typeof DraftOrigins>[DraftField]>;
 export type SavedDraft = z.infer<typeof SavedDraft>;
 
 export function emptyWorkload(): WorkloadDraft {
@@ -61,5 +70,19 @@ export function retainWorkloadInputs(workload: WorkloadDraft): WorkloadDraft {
     avgOutputTokens: storedNumber(workload.avgOutputTokens),
     repeatedPrefixPercent: storedNumber(workload.repeatedPrefixPercent),
     batchEligiblePercent: storedNumber(workload.batchEligiblePercent),
+    ...(workload.origins && { origins: workload.origins }),
   };
+}
+
+export function needsInferenceReview(workload: WorkloadDraft) {
+  return Object.values(workload.origins ?? {}).includes('inferred');
+}
+
+export function applyWorkloadEdit(previous: WorkloadDraft, updated: WorkloadDraft): WorkloadDraft {
+  if (!previous.origins) return updated;
+  const origins = { ...previous.origins };
+  for (const field of draftFieldOrder) {
+    if (previous[field] !== updated[field]) delete origins[field];
+  }
+  return { ...updated, origins };
 }

@@ -2,7 +2,7 @@ import { persist, type PersistStorage } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 import { z } from 'zod';
 import { MAX_WORKLOADS } from '@/lib/validation/contracts';
-import { emptyWorkload, retainWorkloadInputs, SavedDraft, type WorkloadDraft } from './workload-draft';
+import { applyWorkloadEdit, draftFieldOrder, emptyWorkload, needsInferenceReview, retainWorkloadInputs, SavedDraft, type WorkloadDraft } from './workload-draft';
 
 export const DRAFT_STORAGE_KEY = 'tracktoken-workloads';
 export const DRAFT_STORAGE_VERSION = 1;
@@ -60,6 +60,8 @@ type DraftStore = SavedDraft & {
   duplicateWorkload: (id: string) => string | undefined;
   removeWorkload: (id: string) => void;
   updateWorkload: (workload: WorkloadDraft) => void;
+  importWorkloads: (incoming: WorkloadDraft[], mode: 'append' | 'replace') => string | undefined;
+  confirmInferences: (id: string) => void;
   clearDraft: () => string;
   setCatalogVersion: (version: string) => void;
 };
@@ -92,7 +94,24 @@ export function createDraftStore(
       if (workloads.length > 1) set({ workloads: workloads.filter(workload => workload.id !== id) });
     },
     updateWorkload(workload) {
-      set(state => ({ workloads: state.workloads.map(line => line.id === workload.id ? workload : line) }));
+      set(state => ({ workloads: state.workloads.map(line => line.id === workload.id ? applyWorkloadEdit(line, workload) : line) }));
+    },
+    importWorkloads(incoming, mode) {
+      const current = mode === 'append' ? get().workloads : [];
+      if (!incoming.length || current.length + incoming.length > MAX_WORKLOADS) return;
+      const imported = incoming.map(line => ({ ...line, id: crypto.randomUUID() }));
+      set({ workloads: [...current, ...imported] });
+      return imported[0].id;
+    },
+    confirmInferences(id) {
+      set(state => ({ workloads: state.workloads.map(line => {
+        if (line.id !== id || !needsInferenceReview(line)) return line;
+        const origins = { ...line.origins };
+        for (const field of draftFieldOrder) {
+          if (origins[field] === 'inferred') origins[field] = 'confirmed';
+        }
+        return { ...line, origins };
+      }) }));
     },
     clearDraft() {
       const workload = emptyWorkload();

@@ -43,6 +43,14 @@ The application regenerates the provider schema from `ExtractionOutput` in [prom
 | `inferred` | The server maps a described task to a supported category or gets the billing provider from the stated catalog model. The server adds a fixed reason. |
 | `unknown` | The value is null when the field is missing, unsupported, or fails the grounding checks. |
 
+## Calculator review
+
+The calculator sends the trimmed description only when the user selects **Extract workloads**. It validates the response against the shared field schema and the current catalog, then displays a preview. Applying the preview is an explicit action. Adding keeps the current workloads, while replacing asks for confirmation against the current draft.
+
+The editor displays the field origins using fixed explanations. Editing a suggestion replaces its AI provenance with manual input. Otherwise, inferred values need confirmation and unknown required fields need a value before report generation. Draft storage keeps bounded workload fields and their provenance flags. The description, provider quotes, and response explanation text stay out of localStorage.
+
+Cancellation discards the browser's pending response. The server may already be processing the request, and its admission and settlement rules still apply. The browser does not automatically retry. Milestone 12 exercises this handoff with provider fixtures and local browser tests. [Verification](TESTS.md#milestone-12-verification)
+
 ## Provider and billing design
 
 The REST request uses `gemini-3.5-flash-lite`, the standard service tier, and API revision `2026-05-20`. It requests one foreground, nonstreaming, stateless interaction with caching writes and tool access disabled. The request uses minimal thinking and a hard 4,096-token limit that includes thinking tokens. The provider deadline is 10 seconds. [Interactions API reference](https://aistudio.google.com/api-reference/interactions-api) · [Gemini token limits](https://aistudio.google.com/docs/thinking#token-limits)

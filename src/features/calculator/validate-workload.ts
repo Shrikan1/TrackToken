@@ -1,18 +1,13 @@
 import { selectPriceBand } from '@/lib/catalog/price-bands';
 import { WorkloadLine } from '@/lib/validation/contracts';
 import type { CalculatorCatalog } from './catalog';
-import type { DraftField, WorkloadDraft } from './workload-draft';
+import { needsInferenceReview, type DraftField, type WorkloadDraft } from './workload-draft';
 
 const wholeNumberFormat = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/;
 const percentageFormat = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
 const numbers = new Intl.NumberFormat('en-US');
 
 export type FieldErrors = Partial<Record<DraftField, string>>;
-
-export const draftFieldOrder = [
-  'providerId', 'modelId', 'monthlyRequests', 'avgInputTokens', 'avgOutputTokens',
-  'taskType', 'qualityRequirement', 'repeatedPrefixPercent', 'batchEligiblePercent',
-] as const satisfies readonly DraftField[];
 
 function parseWholeNumber(value: string) {
   return wholeNumberFormat.test(value.trim()) ? Number(value.replaceAll(',', '')) : NaN;
@@ -28,12 +23,13 @@ function parseShare(value: string) {
 
 export function validateWorkload(workload: WorkloadDraft, catalog: CalculatorCatalog) {
   const {
-    monthlyRequests, avgInputTokens, avgOutputTokens, repeatedPrefixPercent, batchEligiblePercent, ...fields
+    id, providerId, modelId, taskType, qualityRequirement,
+    monthlyRequests, avgInputTokens, avgOutputTokens, repeatedPrefixPercent, batchEligiblePercent,
   } = workload;
   const inputTokens = parseWholeNumber(avgInputTokens);
   const outputTokens = parseWholeNumber(avgOutputTokens);
   const parsed = WorkloadLine.safeParse({
-    ...fields,
+    id, providerId, modelId, taskType, qualityRequirement,
     monthlyRequests: parseWholeNumber(monthlyRequests),
     avgInputTokens: inputTokens,
     avgOutputTokens: outputTokens,
@@ -89,5 +85,6 @@ export function validateWorkload(workload: WorkloadDraft, catalog: CalculatorCat
     }
   }
 
-  return { errors, model, line: parsed.success && !Object.keys(errors).length ? parsed.data : undefined };
+  const inferencePending = needsInferenceReview(workload);
+  return { errors, model, inferencePending, line: parsed.success && !Object.keys(errors).length && !inferencePending ? parsed.data : undefined };
 }

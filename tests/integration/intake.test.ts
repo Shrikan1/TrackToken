@@ -5,6 +5,9 @@ import { POST } from '@/app/api/intake/route';
 import type { ExtractedLine } from '@/lib/ai/prompts';
 import { INTAKE_MODEL, MAX_INTAKE_COST } from '@/lib/ai/provider';
 import { getCatalog } from '@/lib/catalog';
+import { CalculatorCatalog } from '@/features/calculator/catalog';
+import { readIntakePreview } from '@/features/calculator/intake-request';
+import { validateWorkload } from '@/features/calculator/validate-workload';
 import { reserveIntakeBudget, settleIntakeBudget } from '@/lib/security/spending-budget';
 
 vi.mock('server-only', () => ({}));
@@ -122,6 +125,21 @@ afterEach(() => {
 afterAll(() => lua?.global.close());
 
 describe('POST /api/intake', () => {
+  it('hands the real route response to the calculator without authorizing a report', async () => {
+    const response = await post();
+    expect(response.status).toBe(200);
+    const catalog = CalculatorCatalog.parse(getCatalog());
+    const preview = readIntakePreview(await response.json(), catalog);
+    if (preview.kind !== 'preview') throw new Error(preview.message);
+    const [workload] = preview.preview.workloads;
+    expect(workload).toMatchObject({
+      monthlyRequests: '200000', batchEligiblePercent: '40', qualityRequirement: '', repeatedPrefixPercent: '',
+      origins: { providerId: 'inferred', taskType: 'inferred', qualityRequirement: 'unknown' },
+    });
+    expect(validateWorkload(workload, catalog)).toMatchObject({ inferencePending: true, line: undefined });
+    expect(JSON.stringify(preview)).not.toContain(description);
+  });
+
   it('returns editable grounded values with provenance and accounts for thinking tokens', async () => {
     const response = await post();
     expect(response.status).toBe(200);

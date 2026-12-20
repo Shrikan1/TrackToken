@@ -88,3 +88,11 @@ Complete this daily using actual work, hours, problems and learning. Do not comm
 - Email delivery uses a best-effort Next.js `after` callback, not a durable worker. A process interruption can leave a claim in `sending`; provider reconciliation is required before any manual retry.
 - No load test, deployed Lighthouse run, inbox placement test, or production-scale verification was performed.
 
+## Milestone 12 — 2026-12-21
+
+Added the calculator's AI intake form, response validation, and an explicit preview before adding or replacing workloads. Imported fields carry structured provenance. The report flow requires confirmation of inferred values and completion of missing inputs. Raw descriptions and explanation text stay out of draft storage.
+
+The key integration decision was to keep preview data out of the editor until the user applies it. Cancellation invalidates the in-flight browser response, and a manual edit invalidates a pending replace confirmation. The existing intake route still controls AI admission and billing.
+
+Lint, type-check, the production build, and 313 unit and integration tests passed. Local Chrome verified review and confirmation, cancellation with manual editing, and service-error fallback using intercepted API responses. [Verification](TESTS.md#milestone-12-verification)
+

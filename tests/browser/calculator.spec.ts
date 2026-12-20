@@ -84,7 +84,7 @@ test('focuses invalid fields and consent, suppresses duplicate POSTs, and keeps 
     await submit.click();
     await expect.poll(() => bodies.length).toBe(1);
     await expect(page.getByRole('button', { name: 'Creating report…' })).toHaveAttribute('aria-disabled', 'true');
-    await page.locator('form').evaluate(form => {
+    await page.getByRole('form', { name: 'Workload editor' }).evaluate(form => {
       if (form instanceof HTMLFormElement) {
         form.requestSubmit();
         form.requestSubmit();
