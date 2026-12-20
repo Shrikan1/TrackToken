@@ -59,24 +59,6 @@
     @apply absolute start-4 top-3 z-10 -translate-y-[180%] rounded-lg bg-primary px-4 py-3 text-primary-foreground focus:translate-y-0;
   }
 
-  .wordmark {
-    @apply inline-flex min-h-11 w-fit items-center gap-2.5 text-lg leading-none font-bold tracking-tight;
-  }
-
-  .wordmark-icon {
-    @apply inline-flex size-7 items-end justify-center gap-0.5 rounded-lg bg-primary pb-[7px];
-  }
-
-  .wordmark-icon i {
-    width: 3px;
-    height: 5px;
-    background: #a9e5d1;
-    border-radius: 1px;
-  }
-
-  .wordmark-icon i:nth-child(2) { height: 9px; }
-  .wordmark-icon i:nth-child(3) { height: 13px; }
-
   .site-nav {
     @apply flex flex-wrap items-center gap-x-6 text-sm font-medium text-secondary-foreground;
   }

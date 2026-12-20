@@ -1,12 +1,12 @@
 import Link from 'next/link';
+import { BrandLogo } from '@/components/layout/brand-logo';
 import { Container } from '@/components/layout/container';
-import { Wordmark } from '@/components/layout/wordmark';
 
 export function SiteFooter() {
   return (
     <footer className="site-footer">
       <Container className="footer-content">
-        <Wordmark />
+        <BrandLogo />
         <nav aria-label="Footer navigation" className="site-nav">
           <Link href="/#methodology">Methodology</Link>
           <Link href="/#data">Data and privacy</Link>
