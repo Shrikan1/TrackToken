@@ -2,7 +2,7 @@
 
 Version 0.4 · reports, intake, leads and sharing
 
-The report routes, AI intake, lead capture, email delivery and sharing are implemented. The browser calculator workflow remains planned.
+The manual calculator, report routes, AI intake API, lead capture, email delivery and sharing are implemented.
 
 ## 1. Persistence boundaries
 
@@ -59,6 +59,8 @@ Use a server-only database role with select and insert grants on `reports`. The 
 | batchEligibleShare | number | fraction 0–1, not automatic batch support |
 
 Limits are proposed protective bounds, not provider limits. MVP average tokens use whole numbers (round fractional averages and disclose the convention). Use model context/output constraints separately. Averages do not prove all requests fit context windows, and cross-model tokenization may differ; explain these assumptions. Maximum ten lines. A zero-request line is valid. A nonempty workload must have a positive combined token count. Preserve missing intake fields as unknown rather than defaulting to zero. Draft field origin is explicit, inferred or unknown; inferred values have a reason. These draft explanations are only used in the review UI. Users edit/confirm before report generation.
+
+The manual editor stores a versioned draft under `tracktoken-workloads` after client hydration. Its allowlist contains the last catalog version, workload IDs, selected options, and bounded numeric inputs. Malformed or unsupported draft versions reset to a blank workload. When storage fails, users can edit and submit in the current tab. Consent lives in memory and applies to the currently reviewed draft. The request sends the catalog version, normalized workloads, and explicit public disclosure acceptance.
 
 ## 3. Catalog data contract
 

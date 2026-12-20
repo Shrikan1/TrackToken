@@ -1,6 +1,6 @@
 # TrackToken — UI/UX design specification
 
-Milestone 10 implements the shared shell, tokens, landing page, and calculator entry. The calculator editor and detailed report interfaces below describe future work. Local browser checks are recorded in [TESTS.md](../TESTS.md). The design derives from the Web Development Intern Assignment, pages 2–4 and 7, and TrackToken-SRS.md v0.1.
+The shared shell, landing page, and manual calculator are implemented. The AI intake interface and detailed report dashboard below describe later milestones. Local browser checks are recorded in [TESTS.md](../TESTS.md). The design derives from the Web Development Intern Assignment, pages 2–4 and 7, and TrackToken-SRS.md v0.1.
 
 ## Product and design goals
 
@@ -59,6 +59,8 @@ Desktop: slim header, split hero (copy + illustrative savings report), provider 
 ```
 
 ## Workload calculator
+
+The manual editor supports one to ten workloads, model-specific field errors, and one review panel. The review sits beside the editor on wide screens and follows it on mobile. Report sharing requires an explicit checkbox. A catalog refresh preserves entered fields, flags models that became unavailable, and asks the user to review and confirm again.
 
 Provide AI and manual paths as equally accessible choices. AI text input includes an example prompt and length counter; never request API keys or proprietary raw prompts. AI extraction is an explicit action, not an automatic request on every keystroke. Show loading, cancel/escape to manual, timeout, invalid response, rate-limit and budget-exhausted states. Keep valid existing manual inputs if AI fails. Do not overwrite edited workloads without user confirmation.
 

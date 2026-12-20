@@ -234,6 +234,70 @@
   .disclosure-icon::after { transform: rotate(90deg); }
   .disclosure[open] .disclosure-icon::after { display: none; }
 
+  .calculator-layout {
+    @apply mt-8 grid items-start gap-7;
+  }
+
+  .workload-fields {
+    @apply mb-4 min-w-0 rounded-lg border border-border bg-background px-4 pb-5;
+  }
+
+  .workload-heading {
+    @apply mb-4 flex flex-wrap items-center justify-between gap-x-2 border-b border-border py-1;
+  }
+
+  .workload-field-grid {
+    @apply grid gap-4;
+  }
+
+  .workload-field-grid + .workload-field-grid {
+    @apply mt-5;
+  }
+
+  .form-field {
+    @apply grid min-w-0 content-start gap-1.5;
+  }
+
+  .form-field label {
+    @apply text-sm font-semibold;
+  }
+
+  .form-control {
+    @apply min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground disabled:border-border disabled:bg-canvas disabled:text-secondary-foreground;
+  }
+
+  .form-control[aria-invalid="true"] {
+    @apply border-destructive;
+  }
+
+  .form-help {
+    @apply text-sm leading-relaxed text-secondary-foreground;
+  }
+
+  .form-error {
+    @apply text-sm leading-relaxed font-medium text-destructive;
+  }
+
+  .calculator-review {
+    @apply grid gap-4 rounded-lg border border-border bg-canvas p-4;
+  }
+
+  .review-list {
+    @apply divide-y divide-border border-y border-border;
+  }
+
+  .review-line {
+    @apply grid min-h-11 gap-0.5 py-2.5 text-sm hover:underline hover:underline-offset-4;
+  }
+
+  .consent-field {
+    @apply mt-2 flex min-h-11 cursor-pointer items-start gap-2.5 py-2 text-sm font-medium;
+  }
+
+  .consent-field input {
+    @apply mt-0.5 size-5 shrink-0 accent-accent;
+  }
+
   @media (min-width: 40rem) {
     .site-container { width: min(calc(100% - 3rem), 75rem); }
     .header-content { grid-template-columns: 1fr auto auto; }
@@ -241,6 +305,9 @@
     .header-cta { @apply col-start-3; }
     .process-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .methodology-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .workload-fields, .calculator-review { @apply px-5; }
+    .workload-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .workload-usage-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
 
   @media (min-width: 56rem) {
@@ -249,5 +316,13 @@
     .landing-section { @apply py-16; }
     .faq-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
     .sample-report-header, .sample-report-footer, .sample-report-body { @apply px-6; }
+  }
+
+  @media (min-width: 64rem) {
+    .calculator-layout { grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); }
+  }
+
+  @media (min-width: 64rem) and (min-height: 48rem) {
+    .calculator-review-sticky { position: sticky; top: 1.5rem; }
   }
 }

@@ -3,8 +3,9 @@ import { Container } from '@/components/layout/container';
 import { buttonVariants } from '@/components/ui/button';
 import { Disclosure } from '@/components/ui/disclosure';
 import { ExampleReport } from '@/features/landing/example-report';
-import { landingQuestions, providerNames, workloadSteps } from '@/features/landing/landing-content';
+import { landingQuestions, workloadSteps } from '@/features/landing/landing-content';
 import { getCatalog } from '@/lib/catalog';
+import { providerNames } from '@/lib/catalog/provider-names';
 
 export default function HomePage() {
   const providers = new Set(getCatalog().models.map(model => model.providerId));

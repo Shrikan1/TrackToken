@@ -1,6 +1,9 @@
 
 import { PricingCatalog, type ModelCatalogEntry, type WorkloadLine } from '../validation/contracts';
 import { RAW_CATALOG } from './catalog';
+import { selectPriceBand } from './price-bands';
+
+export { selectPriceBand } from './price-bands';
 
 
 function loadAndValidateCatalog(): PricingCatalog {
@@ -89,17 +92,4 @@ export function resolveWorkloadPricing(line: WorkloadLine):
   }
 
   return { ok: true, model, band };
-}
-
-
-export function selectPriceBand(
-  model: ModelCatalogEntry,
-  inputTokens: number,
-): PriceBand | null {
-  for (const band of model.priceBands) {
-    const withinLower = inputTokens >= band.minInputTokens;
-    const withinUpper = band.maxInputTokens === null || inputTokens <= band.maxInputTokens;
-    if (withinLower && withinUpper) return band;
-  }
-  return null;
 }

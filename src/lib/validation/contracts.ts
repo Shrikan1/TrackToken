@@ -19,6 +19,7 @@ export const ScenarioApprovalId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,79}$/)
 export const ReportSlug = z.string().length(22).regex(/^[A-Za-z0-9_-]+$/);
 export const USD = z.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]+)?$/).max(80);
 export const ModelIdentity = z.object({ providerId: ProviderId, modelId: ModelId }).strict();
+export const MAX_WORKLOADS = 10;
 
 export const WorkloadLine = z.object({
   id: LineId,
@@ -36,7 +37,7 @@ export const WorkloadLine = z.object({
     ctx.addIssue({ code: 'custom', message: 'Nonempty workloads require positive token usage.' });
   }
 });
-export const Workloads = z.array(WorkloadLine).min(1).max(10).superRefine((lines, ctx) => {
+export const Workloads = z.array(WorkloadLine).min(1).max(MAX_WORKLOADS).superRefine((lines, ctx) => {
   if (new Set(lines.map(line => line.id.toLowerCase())).size !== lines.length) {
     ctx.addIssue({ code: 'custom', message: 'Workload IDs must be unique.' });
   }

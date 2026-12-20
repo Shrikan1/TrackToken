@@ -1,12 +1,3 @@
-export const providerNames = {
-  openai: 'OpenAI',
-  anthropic: 'Anthropic',
-  google: 'Google Gemini',
-  mistral: 'Mistral',
-  deepseek: 'DeepSeek',
-  together: 'Together AI',
-} as const;
-
 export const workloadSteps = [
   {
     title: 'Describe your workload',

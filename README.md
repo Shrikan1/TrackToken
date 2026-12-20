@@ -2,7 +2,7 @@
 
 TrackToken estimates LLM API costs from structured workloads and a versioned pricing catalog. The deterministic optimizer calculates savings and produces a shareable snapshot.
 
-The landing page explains the analysis with a mock workload priced by the same engine. The calculator entry page links back to the example while workload editing and the full dashboard are pending.
+The landing page shows an example priced by the existing engine. At `/calculator`, enter up to ten workloads, review the inputs, and consent to create a report accessible to anyone with its link. The calculator restores drafts in the same browser and asks for consent again after edits or a catalog refresh.
 
 ## Run locally
 
@@ -83,3 +83,5 @@ Send `POST /api/intake` a JSON body such as `{"description":"We use GPT-6.2 Sol 
 ## Verify
 
 Run `npm run lint`, `npm run type-check`, `npm test`, and `npm run build`. Report and lead integration tests use in-memory PostgreSQL. Intake and email quota tests execute the Redis scripts in a Lua interpreter. The suites simulate Resend, Gemini, and Redis responses. See [TESTS.md](TESTS.md) for coverage.
+
+Run `npm run test:browser` after building to verify the manual calculator against the production app on loopback. Install Playwright's Chromium with `npx playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to the path of an installed Chromium browser.
