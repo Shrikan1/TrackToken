@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { Container } from '@/components/layout/container';
+import { ReportDashboard } from '@/features/report/report-dashboard';
 import { ApiError } from '@/lib/api/responses';
-import { formatReportUsd } from '@/lib/reports/format';
+import { getCatalog } from '@/lib/catalog';
 import { getAppOrigin, reportPath } from '@/lib/reports/links';
 import { getPublicReport } from '@/lib/reports/service';
 
@@ -32,31 +33,32 @@ async function ReportDetails({ params }: ReportPageProps) {
     console.error({ operation: 'report.page', code: 'REPORT_UNAVAILABLE' });
     return null;
   });
-  if (!report) return <p>The report is temporarily unavailable. Try this link again later.</p>;
-
-  const { currentMonthlyUsd, optimizedMonthlyUsd, monthlySavingsUsd, annualSavingsUsd } = report.result;
+  if (!report) return (
+    <ReportFrame>
+      <p className="mt-4" role="alert">The report is temporarily unavailable. Try this link again in a moment.</p>
+      <a className="text-link mt-2" href={reportPath(slug)}>Retry report</a>
+    </ReportFrame>
+  );
   return (
-    <>
-      <dl className="mt-6 grid gap-3 sm:grid-cols-2">
-        <dt>Current monthly cost</dt><dd>{formatReportUsd(currentMonthlyUsd)}</dd>
-        <dt>Optimized monthly cost</dt><dd>{formatReportUsd(optimizedMonthlyUsd)}</dd>
-        <dt>Estimated monthly savings</dt><dd>{formatReportUsd(monthlySavingsUsd)}</dd>
-        <dt>Estimated annual savings</dt><dd>{formatReportUsd(annualSavingsUsd)}</dd>
-      </dl>
-      <a className="text-link mt-4" href={`/api/reports/${encodeURIComponent(report.slug)}`}>View the saved report data</a>
-    </>
+    <ReportFrame><ReportDashboard report={report} currentCatalog={getCatalog()} /></ReportFrame>
+  );
+}
+
+function ReportFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <main id="main-content" tabIndex={-1}>
+      <Container className="landing-section">
+        <h1 className="page-title max-w-none">Cost optimization report</h1>
+        {children}
+      </Container>
+    </main>
   );
 }
 
 export default function ReportPage(props: ReportPageProps) {
   return (
-    <main id="main-content" tabIndex={-1}>
-      <Container className="landing-section">
-        <h1 className="page-title">TrackToken Cost Optimization Report</h1>
-        <Suspense fallback={<p className="mt-4">Loading report…</p>}>
-          <ReportDetails {...props} />
-        </Suspense>
-      </Container>
-    </main>
+    <Suspense fallback={<ReportFrame><p className="mt-4" role="status">Loading report…</p></ReportFrame>}>
+      <ReportDetails {...props} />
+    </Suspense>
   );
 }

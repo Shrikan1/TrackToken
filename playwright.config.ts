@@ -12,5 +12,9 @@ export default defineConfig({
   webServer: {
     command: 'node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100',
     url: `${origin}/calculator`,
+    env: {
+      DATABASE_URL: 'postgresql://test:test@report-fixture.invalid/tracktoken?sslmode=require',
+      NODE_OPTIONS: [process.env.NODE_OPTIONS, '--require=./tests/fixtures/report-fetch.cjs'].filter(Boolean).join(' '),
+    },
   },
 });

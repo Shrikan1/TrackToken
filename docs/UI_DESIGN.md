@@ -1,6 +1,6 @@
 # TrackToken — UI/UX design specification
 
-The shared shell, landing page, and manual calculator are implemented. The AI intake interface and detailed report dashboard below describe later milestones. Local browser checks are recorded in [TESTS.md](../TESTS.md). The design derives from the Web Development Intern Assignment, pages 2–4 and 7, and TrackToken-SRS.md v0.1.
+The shared shell, landing page, manual and AI-assisted calculator, and optimization report dashboard are implemented. Local browser checks are recorded in [TESTS.md](../TESTS.md). The design derives from the Web Development Intern Assignment, pages 2–4 and 7, and TrackToken-SRS.md v0.1.
 
 ## Product and design goals
 
@@ -86,6 +86,8 @@ Desktop: main editor (approximately 2/3 width) plus a compact sticky review/summ
 Repeated prefix and batch-ready share must be editable as percentages, with fractions in the shared contract. Explain prefix reuse does not guarantee cache hits. Show current selected model's limits or pricing status. Provide actionable errors and focus the first invalid input after submission. Before report creation, explain anyone with the generated link can see model names, volumes and savings; raw descriptions and private lead info are excluded. Avoid showing actual cost calculation from inferred data before explicit review.
 
 ## Report page
+
+The dashboard renders the saved public snapshot on the server. It preserves stored USD precision, pairs each visual bar with a labeled amount, and shows the hypothetical Meterline scenario separately. For historical reports it uses retained evidence and only consults current catalog metadata when the catalog version matches. When the snapshot lacks a source or detailed rejection reason, the dashboard states the available evidence and describes the applicable eligibility requirements.
 
 1. Report header: creation date, catalog version/check date, share/copy link, edit workload.
 2. Three KPI cards: current monthly cost, optimized monthly cost (technical savings only), annual technical savings; display monthly savings and percent, with zero-spend case defined as not applicable.
