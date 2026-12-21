@@ -22,19 +22,19 @@ function CostChart({ title, description, rows, scale }: {
         <h3 className="text-lg font-semibold">{title}</h3>
         <p className="form-help">{description}</p>
       </figcaption>
-      <dl className="mt-4 space-y-3">
+      <ul className="mt-4 space-y-3" role="list">
         {rows.map(({ label, value, accent }) => (
-          <div key={label}>
+          <li key={label}>
             <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm">
-              <dt>{label}</dt>
-              <dd className="font-semibold tabular-nums wrap-anywhere">{snapshotUsd(value)}</dd>
+              <span>{label}</span>
+              <span className="font-semibold tabular-nums wrap-anywhere">{snapshotUsd(value)}</span>
             </div>
             <div aria-hidden="true" className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
               <div className={`h-full rounded-full ${accent ? 'bg-accent' : 'bg-primary'}`} style={{ width: barWidth(value, scale) }} />
             </div>
-          </div>
+          </li>
         ))}
-      </dl>
+      </ul>
     </figure>
   );
 }

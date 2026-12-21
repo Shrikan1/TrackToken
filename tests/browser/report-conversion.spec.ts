@@ -14,7 +14,7 @@ test('chooses the report CTA at the exact technical savings thresholds', async (
     [`/report/${'h'.repeat(22)}`, 'Request a Meterline call'],
   ];
   for (const [path, label] of cases) {
-    await page.goto(path);
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
     const link = page.getByRole('complementary', { name: 'Report next step' }).getByRole('link', { name: label, exact: true });
     await expect(link).toHaveAttribute('href', '#report-contact');
     await expect(page.getByRole('form', { name: label, exact: true })).toBeVisible();
@@ -133,6 +133,7 @@ test('publishes public report and social metadata and serves the same report-spe
   expect(crawler.status()).toBe(200);
   const html = await crawler.text();
   expect(html).toContain(`rel="canonical" href="${canonical}"`);
+  expect(html).toContain('name="referrer" content="no-referrer"');
   expect(html).toContain('name="twitter:card" content="summary_large_image"');
   const ogImage = new URL(html.match(/property="og:image" content="([^"]+)"/)?.[1] ?? '');
   const twitterImage = new URL(html.match(/name="twitter:image" content="([^"]+)"/)?.[1] ?? '');

@@ -106,7 +106,11 @@ export function ReportWorkloads({ report, context }: { report: PublicReport; con
                   <dd className="font-semibold text-accent tabular-nums wrap-anywhere">{snapshotUsd(line.savingsUsd)}</dd>
                 </div>
               </dl>
-              <p className="text-sm wrap-anywhere">{line.reason}</p>
+              <p className="text-sm wrap-anywhere">
+                {line.strategy === 'keep' && line.options.length === 0
+                  ? 'The selected plan retains the current model and accounts for supported pricing changes.'
+                  : line.reason}
+              </p>
               {line.strategy === 'route' && <p className="form-help mt-1">Applied routing share {ratio.format(line.routedShare)}.</p>}
               <Disclosure title="Workload inputs, savings and sources">
                 <p className="text-sm">

@@ -93,10 +93,14 @@ function boundaryResult([monthlySavingsUsd, optimizedMonthlyUsd, annualSavingsUs
 }
 
 globalThis.fetch = async (resource, init) => {
+  const url = new URL(resource instanceof Request ? resource.url : resource);
+  if (url.hostname === 'journey-redis.invalid') return (await import('./journey-services.mjs')).redisResponse(String(init?.body));
+  if (url.hostname === 'generativelanguage.googleapis.com') return (await import('./journey-services.mjs')).intakeResponse();
+  if (url.hostname === 'api.resend.com') return Response.json({ id: '49f3999a-0ce1-4ea6-ab68-afcd6dc2e794' });
   const connection = new Headers(init?.headers).get('Neon-Connection-String');
   if (!connection || new URL(connection).hostname !== 'report-fixture.invalid') return originalFetch(resource, init);
   const { query, params } = JSON.parse(String(init?.body));
-  if (!query?.startsWith('select "public_slug"')) return new Response(null, { status: 400 });
+  if (!query?.startsWith('select "public_slug"')) return (await import('./journey-services.mjs')).queryDatabase(query, params);
   const [slug] = params;
   if (slug === unavailableSlug) return new Response(null, { status: 503 });
   const rows = [];
@@ -106,6 +110,7 @@ globalThis.fetch = async (resource, init) => {
   if (slug === invalidSnapshotSlug) {
     rows.push(reportRow(slug, '1.1.0', [{ ...first, monthlyRequests: 0 }], { ...historicalResult, privateEmail: 'private@example.com' }));
   }
+  if (!rows.length) return (await import('./journey-services.mjs')).queryDatabase(query, params);
   return Response.json({
     rows,
     fields: [

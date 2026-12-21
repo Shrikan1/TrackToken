@@ -20,6 +20,7 @@ export async function generateMetadata({ params }: ReportPageProps): Promise<Met
     title,
     description,
     robots: { index: false, follow: false },
+    referrer: 'no-referrer',
     alternates: { canonical: url },
     openGraph: { title, description, type: 'website', url },
     twitter: {

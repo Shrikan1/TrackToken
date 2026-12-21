@@ -9,6 +9,7 @@ test('renders saved technical and capacity totals and explains reviewed alternat
   await expect(summary).toContainText('$114,000.00');
   await expect(summary).toContainText('59.38%');
   const chart = summary.getByRole('figure', { name: /Monthly savings breakdown/ });
+  await expect(chart.getByRole('listitem')).toHaveCount(4);
   await expect(chart).toContainText('$7,600.00');
   await expect(chart).toContainText('$1,900.00');
   await expect(chart).toContainText('Prompt caching');
